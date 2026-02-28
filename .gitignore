@@ -9,3 +9,4 @@ finetune/raw/
 finetune/scraper.db
 finetune/training.db
 *.db-journal
+finetune/adapters/*.safetensors
