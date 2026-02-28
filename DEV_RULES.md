@@ -5,7 +5,7 @@
 - Python venv: /Users/v188/workspace-bsc-scanner/venv
 - **所有命令必须先**: `cd /Users/v188/workspace-bsc-scanner && source venv/bin/activate`
 - **绝对不要** `pip install --break-system-packages`，不要重建 venv
-- 依赖已装好: web3, requests, aiohttp, streamlit, plotly, pandas, slither-analyzer, sqlite-utils, websockets
+- 依赖已装好: web3, requests, aiohttp, streamlit, plotly, pandas, slither-analyzer, sqlite-utils, websockets, pytest
 - GitHub/外部 API 需走代理；curl 测本地服务加 `--noproxy "*"`
 
 ## 写代码规范
