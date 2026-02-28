@@ -46,19 +46,15 @@ DANGEROUS_PATTERNS = {
         "severity": "low",
         "desc": "block.timestamp 可被矿工小幅操纵"
     },
-    "unsafe_math": {
-        "pattern": r"(\+\+|\-\-|\+\=|\-\=|\*\=)",
-        "severity": "informational",
-        "desc": "算术运算（Solidity >=0.8 已内置溢出检查）"
-    },
 }
 
 # 权限相关模式
 ACCESS_PATTERNS = {
     "no_access_control": {
-        "pattern": r"function\s+\w+\s*\([^)]*\)\s*(public|external)\s*(?!.*onlyOwner|.*require\(msg\.sender)",
+        "pattern": r"function\s+\w+\s*\([^)]*\)\s+(public|external)\s+[^{]*\{",
         "severity": "medium",
-        "desc": "公开函数缺少访问控制修饰符"
+        "desc": "公开函数可能缺少访问控制（需人工确认是否有 modifier）",
+        "check_negative": ["onlyOwner", "onlyRole", "onlyAdmin", "require(msg.sender", "_checkOwner"],
     },
     "owner_privilege": {
         "pattern": r"onlyOwner|owner\(\)|_owner",
@@ -120,8 +116,14 @@ class StaticAnalyzer:
         lines = source.split("\n")
         
         for rule_id, rule in self.all_patterns.items():
+            neg_patterns = rule.get("check_negative", [])
             for i, line in enumerate(lines, 1):
                 if re.search(rule["pattern"], line):
+                    # 如果有反向检查，同行或相邻行包含则跳过
+                    if neg_patterns:
+                        context = "\n".join(lines[max(0, i-2):min(len(lines), i+3)])
+                        if any(neg in context for neg in neg_patterns):
+                            continue
                     findings.append({
                         "rule_id": rule_id,
                         "severity": rule["severity"],
@@ -157,7 +159,7 @@ class StaticAnalyzer:
                 if compiler:
                     ver = re.search(r"v?(\d+\.\d+\.\d+)", compiler)
                     if ver:
-                        cmd.extend(["--solc-solcs-select", ver.group(1)])
+                        cmd.extend(["--solc-select", ver.group(1)])
                 
                 result = subprocess.run(
                     cmd, capture_output=True, text=True,

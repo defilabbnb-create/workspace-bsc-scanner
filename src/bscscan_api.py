@@ -64,11 +64,14 @@ class BscScanAPI:
         result = self._get(module="contract", action="getsourcecode", address=address)
         if result and isinstance(result, list) and len(result) > 0:
             item = result[0]
-            if item.get("SourceCode"):
+            raw_source = item.get("SourceCode", "")
+            if raw_source:
+                # BscScan 多文件格式: {{...}} 包裹的 JSON
+                source = self._parse_source(raw_source)
                 return {
                     "address": address,
                     "name": item.get("ContractName", ""),
-                    "source": item["SourceCode"],
+                    "source": source,
                     "abi": item.get("ABI", ""),
                     "compiler": item.get("CompilerVersion", ""),
                     "optimization": item.get("OptimizationUsed", ""),
@@ -79,6 +82,25 @@ class BscScanAPI:
                 }
             log.info("Contract %s: source not verified", address)
         return None
+    
+    @staticmethod
+    def _parse_source(raw: str) -> str:
+        """解析 BscScan 源码格式（支持单文件和多文件 JSON）"""
+        raw = raw.strip()
+        # 多文件格式: 双花括号 {{...}}
+        if raw.startswith("{{"):
+            try:
+                import json
+                data = json.loads(raw[1:-1])  # 去掉外层花括号
+                sources = data.get("sources", {})
+                parts = []
+                for path, info in sources.items():
+                    parts.append(f"// File: {path}\n{info.get('content', '')}")
+                return "\n\n".join(parts) if parts else raw
+            except (json.JSONDecodeError, AttributeError):
+                return raw
+        # 单文件格式: 直接返回
+        return raw
     
     def get_abi(self, address: str) -> str | None:
         """获取合约 ABI"""

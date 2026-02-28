@@ -30,6 +30,7 @@ class Scanner:
         contract_info["balance_bnb"] = balance
         
         findings = []
+        bytecode = None
         
         # 2. 静态分析
         source = contract_info.get("source", "")
@@ -42,35 +43,21 @@ class Scanner:
             )
             findings.extend(static_findings)
         else:
-            # 无源码，尝试字节码
+            # 无源码，获取字节码（只取一次）
             log.info("  No source code, fetching bytecode...")
             bytecode = self.bscscan.get_bytecode(address)
             if bytecode:
                 contract_info["has_bytecode"] = True
-                # 字节码基础检查
-                if "ff" in bytecode.lower():  # SELFDESTRUCT opcode
-                    findings.append({
-                        "rule_id": "bytecode_selfdestruct",
-                        "severity": "high",
-                        "description": "字节码中检测到 SELFDESTRUCT 操作码",
-                        "line": "", "code": "", "contract": "",
-                    })
-                if "f4" in bytecode.lower():  # DELEGATECALL opcode
-                    findings.append({
-                        "rule_id": "bytecode_delegatecall",
-                        "severity": "medium",
-                        "description": "字节码中检测到 DELEGATECALL 操作码",
-                        "line": "", "code": "", "contract": "",
-                    })
+                bc_findings = self._analyze_bytecode_opcodes(bytecode)
+                findings.extend(bc_findings)
         
         # 3. AI 审计
         if use_ai:
             log.info("  AI audit...")
             if source:
                 ai_findings = self.ai.audit_source(source)
-            elif contract_info.get("has_bytecode"):
-                bytecode = self.bscscan.get_bytecode(address)
-                ai_findings = self.ai.audit_bytecode(bytecode) if bytecode else []
+            elif bytecode:
+                ai_findings = self.ai.audit_bytecode(bytecode)
             else:
                 ai_findings = []
             findings.extend(ai_findings)
@@ -113,3 +100,51 @@ class Scanner:
     def get_leaderboard(self, limit=20) -> list[dict]:
         """获取风险排行榜"""
         return self.db.get_leaderboard(limit)
+    
+    @staticmethod
+    def _analyze_bytecode_opcodes(bytecode: str) -> list[dict]:
+        """按 EVM opcode 逐字节解析，避免误匹配"""
+        findings = []
+        bc = bytes.fromhex(bytecode.removeprefix("0x"))
+        i = 0
+        has_selfdestruct = False
+        has_delegatecall = False
+        has_create2 = False
+        
+        while i < len(bc):
+            op = bc[i]
+            if op == 0xFF:
+                has_selfdestruct = True
+            elif op == 0xF4:
+                has_delegatecall = True
+            elif op == 0xF5:
+                has_create2 = True
+            # 跳过 PUSH 指令的数据字节
+            if 0x5F <= op <= 0x7F:  # PUSH0..PUSH32
+                i += (op - 0x5F) + 1
+            else:
+                i += 1
+        
+        if has_selfdestruct:
+            findings.append({
+                "rule_id": "bytecode_selfdestruct",
+                "severity": "high",
+                "description": "字节码中检测到 SELFDESTRUCT 操作码（0xFF），合约可被销毁",
+                "line": "", "code": "", "contract": "",
+            })
+        if has_delegatecall:
+            findings.append({
+                "rule_id": "bytecode_delegatecall",
+                "severity": "medium",
+                "description": "字节码中检测到 DELEGATECALL 操作码（0xF4），可能是代理合约",
+                "line": "", "code": "", "contract": "",
+            })
+        if has_create2:
+            findings.append({
+                "rule_id": "bytecode_create2",
+                "severity": "medium",
+                "description": "字节码中检测到 CREATE2 操作码（0xF5），可部署确定性地址合约",
+                "line": "", "code": "", "contract": "",
+            })
+        
+        return findings
