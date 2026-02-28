@@ -10,8 +10,11 @@ class Config:
     BSCSCAN_API_KEY = os.getenv("BSCSCAN_API_KEY", "")
     BSCSCAN_BASE = "https://api.bscscan.com/api"
     
-    # BSC RPC (轮询)
+    # BSC RPC (按稳定性排序)
     BSC_RPCS = [
+        "https://bsc.publicnode.com",
+        "https://1rpc.io/bnb",
+        "https://bsc-dataseed.binance.org",
         "https://bsc-dataseed1.binance.org",
         "https://bsc-dataseed2.binance.org",
         "https://bsc-dataseed3.binance.org",
@@ -19,12 +22,16 @@ class Config:
         "https://bsc-dataseed1.defibit.io",
         "https://bsc-dataseed2.defibit.io",
         "https://bsc-dataseed1.ninicoin.io",
-        "https://bsc-dataseed2.ninicoin.io",
-        "https://bsc.publicnode.com",
-        "https://bsc-rpc.publicnode.com",
     ]
     BSC_RPC = os.getenv("BSC_RPC", BSC_RPCS[0])
-    BSC_WS = os.getenv("BSC_WS", "wss://bsc-ws-node.nariox.org:443")
+    
+    # WebSocket (监听事件用，按稳定性排序)
+    BSC_WSS = [
+        "wss://bsc.publicnode.com",
+        "wss://1rpc.io/bnb",
+        "wss://bsc-ws-node.nariox.org:443",
+    ]
+    BSC_WS = os.getenv("BSC_WS", BSC_WSS[0])
     
     # LLM (本地 vLLM-MLX)
     LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:1234/v1")
