@@ -126,3 +126,43 @@ class Database:
                    HAVING fp_cnt * 1.0 / cnt > 0.5 AND cnt >= 3"""
             ).fetchall()
             return [r["finding_rule_id"] for r in rows]
+    
+    def get_stats(self) -> dict:
+        """仪表盘统计数据"""
+        with self._conn() as conn:
+            total = conn.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
+            high_risk = conn.execute(
+                "SELECT COUNT(*) FROM scans WHERE risk_score >= 50"
+            ).fetchone()[0]
+            avg_risk = conn.execute(
+                "SELECT COALESCE(AVG(risk_score), 0) FROM scans"
+            ).fetchone()[0]
+            
+            row = conn.execute("""
+                SELECT 
+                    COALESCE(SUM(CASE WHEN risk_score >= 75 THEN 1 ELSE 0 END), 0) as critical,
+                    COALESCE(SUM(CASE WHEN risk_score >= 50 AND risk_score < 75 THEN 1 ELSE 0 END), 0) as high,
+                    COALESCE(SUM(CASE WHEN risk_score >= 25 AND risk_score < 50 THEN 1 ELSE 0 END), 0) as medium,
+                    COALESCE(SUM(CASE WHEN risk_score > 0 AND risk_score < 25 THEN 1 ELSE 0 END), 0) as low,
+                    COALESCE(SUM(CASE WHEN risk_score = 0 THEN 1 ELSE 0 END), 0) as safe
+                FROM scans
+            """).fetchone()
+            
+            from datetime import datetime, timedelta
+            seven_days_ago = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
+            trend = conn.execute("""
+                SELECT DATE(scan_time) as date, COUNT(*) as count
+                FROM scans WHERE scan_time >= ?
+                GROUP BY DATE(scan_time) ORDER BY date
+            """, (seven_days_ago,)).fetchall()
+        
+        return {
+            "total": total,
+            "high_risk": high_risk,
+            "avg_risk": round(avg_risk, 1),
+            "risk_dist": {
+                "critical": row["critical"], "high": row["high"],
+                "medium": row["medium"], "low": row["low"], "safe": row["safe"],
+            },
+            "trend": [{"date": r["date"], "count": r["count"]} for r in trend],
+        }
