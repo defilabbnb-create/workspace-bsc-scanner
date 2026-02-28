@@ -1,0 +1,128 @@
+"""SQLite 存储 - 扫描结果持久化"""
+import json
+import sqlite3
+import logging
+from datetime import datetime, timezone
+from .config import Config
+
+log = logging.getLogger(__name__)
+
+
+class Database:
+    def __init__(self, db_path=None):
+        self.db_path = str(db_path or Config.DB_PATH)
+        self._init_db()
+    
+    def _init_db(self):
+        with self._conn() as conn:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    address TEXT NOT NULL,
+                    contract_name TEXT,
+                    risk_score INTEGER,
+                    risk_level TEXT,
+                    total_findings INTEGER,
+                    critical_count INTEGER DEFAULT 0,
+                    high_count INTEGER DEFAULT 0,
+                    medium_count INTEGER DEFAULT 0,
+                    report_json TEXT,
+                    scan_time TEXT NOT NULL,
+                    created_at TEXT DEFAULT (datetime('now'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_scans_address ON scans(address);
+                CREATE INDEX IF NOT EXISTS idx_scans_risk ON scans(risk_score DESC);
+                
+                CREATE TABLE IF NOT EXISTS findings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    scan_id INTEGER REFERENCES scans(id),
+                    rule_id TEXT,
+                    severity TEXT,
+                    description TEXT,
+                    line TEXT,
+                    code TEXT,
+                    recommendation TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_findings_scan ON findings(scan_id);
+                CREATE INDEX IF NOT EXISTS idx_findings_severity ON findings(severity);
+                
+                CREATE TABLE IF NOT EXISTS feedback (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    finding_rule_id TEXT,
+                    is_false_positive INTEGER DEFAULT 0,
+                    note TEXT,
+                    created_at TEXT DEFAULT (datetime('now'))
+                );
+            """)
+    
+    def _conn(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.row_factory = sqlite3.Row
+        return conn
+    
+    def save_scan(self, report: dict) -> int:
+        """保存扫描报告，返回 scan_id"""
+        s = report.get("summary", {})
+        with self._conn() as conn:
+            cur = conn.execute(
+                """INSERT INTO scans 
+                   (address, contract_name, risk_score, risk_level, total_findings,
+                    critical_count, high_count, medium_count, report_json, scan_time)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (report["address"], report.get("contract_name", ""),
+                 report["risk_score"], report["risk_level"], report["total_findings"],
+                 s.get("critical", 0), s.get("high", 0), s.get("medium", 0),
+                 json.dumps(report, ensure_ascii=False), report["scan_time"])
+            )
+            scan_id = cur.lastrowid
+            
+            for f in report.get("findings", []):
+                conn.execute(
+                    """INSERT INTO findings 
+                       (scan_id, rule_id, severity, description, line, code, recommendation)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (scan_id, f["rule_id"], f["severity"], f["description"],
+                     str(f.get("line", "")), f.get("code", ""), f.get("recommendation", ""))
+                )
+            
+            return scan_id
+    
+    def get_leaderboard(self, limit=20) -> list[dict]:
+        """风险排行榜"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, contract_name, risk_score, risk_level, 
+                          total_findings, critical_count, high_count, scan_time
+                   FROM scans ORDER BY risk_score DESC LIMIT ?""", (limit,)
+            ).fetchall()
+            return [dict(r) for r in rows]
+    
+    def get_scan_history(self, address: str) -> list[dict]:
+        """获取某地址的扫描历史"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM scans WHERE address = ? ORDER BY created_at DESC",
+                (address,)
+            ).fetchall()
+            return [dict(r) for r in rows]
+    
+    def add_feedback(self, rule_id: str, is_false_positive: bool, note: str = ""):
+        """添加反馈（用于 AI 迭代）"""
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO feedback (finding_rule_id, is_false_positive, note) VALUES (?, ?, ?)",
+                (rule_id, int(is_false_positive), note)
+            )
+    
+    def get_false_positive_rules(self) -> list[str]:
+        """获取高误报规则（用于过滤）"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT finding_rule_id, COUNT(*) as cnt,
+                          SUM(is_false_positive) as fp_cnt
+                   FROM feedback GROUP BY finding_rule_id
+                   HAVING fp_cnt * 1.0 / cnt > 0.5 AND cnt >= 3"""
+            ).fetchall()
+            return [r["finding_rule_id"] for r in rows]

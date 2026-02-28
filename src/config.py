@@ -1,0 +1,61 @@
+"""配置管理"""
+import os
+import json
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).parent.parent
+
+class Config:
+    # BscScan
+    BSCSCAN_API_KEY = os.getenv("BSCSCAN_API_KEY", "")
+    BSCSCAN_BASE = "https://api.bscscan.com/api"
+    
+    # BSC RPC (轮询)
+    BSC_RPCS = [
+        "https://bsc-dataseed1.binance.org",
+        "https://bsc-dataseed2.binance.org",
+        "https://bsc-dataseed3.binance.org",
+        "https://bsc-dataseed4.binance.org",
+        "https://bsc-dataseed1.defibit.io",
+        "https://bsc-dataseed2.defibit.io",
+        "https://bsc-dataseed1.ninicoin.io",
+        "https://bsc-dataseed2.ninicoin.io",
+        "https://bsc.publicnode.com",
+        "https://bsc-rpc.publicnode.com",
+    ]
+    BSC_RPC = os.getenv("BSC_RPC", BSC_RPCS[0])
+    BSC_WS = os.getenv("BSC_WS", "wss://bsc-ws-node.nariox.org:443")
+    
+    # LLM (本地 vLLM-MLX)
+    LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:1234/v1")
+    LLM_MODEL = os.getenv("LLM_MODEL", "default_model")
+    LLM_MAX_TOKENS = 4096
+    
+    # 数据库
+    DB_PATH = PROJECT_ROOT / "data" / "scanner.db"
+    
+    # 扫描
+    STATIC_TIMEOUT = 10  # 秒
+    DYNAMIC_TIMEOUT = 300
+    MAX_CONCURRENT = 5
+    
+    # 严重级别
+    SEVERITY = {
+        "critical": 4,
+        "high": 3,
+        "medium": 2,
+        "low": 1,
+        "informational": 0
+    }
+    
+    @classmethod
+    def load(cls, path=None):
+        """从 JSON 文件加载配置覆盖"""
+        p = path or PROJECT_ROOT / "config.json"
+        if Path(p).exists():
+            with open(p) as f:
+                data = json.load(f)
+            for k, v in data.items():
+                if hasattr(cls, k.upper()):
+                    setattr(cls, k.upper(), v)
+        return cls
