@@ -1,7 +1,7 @@
 """主扫描器 - 串联所有模块"""
 import logging
 from .config import Config
-from .bscscan_api import BscScanAPI
+from .bsc_chain import BscChain
 from .static_analyzer import StaticAnalyzer
 from .ai_auditor import AIAuditor
 from .report import ReportGenerator
@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 class Scanner:
     def __init__(self, config=None):
         self.config = config or Config.load()
-        self.bscscan = BscScanAPI()
+        self.chain = BscChain()
         self.static = StaticAnalyzer()
         self.ai = AIAuditor()
         self.db = Database()
@@ -25,31 +25,25 @@ class Scanner:
         log.info("Scanning %s ...", address)
         
         # 1. 获取合约信息
-        contract_info = self.bscscan.get_source_code(address) or {}
-        balance = self.bscscan.get_balance(address)
-        contract_info["balance_bnb"] = balance
+        info = self.chain.get_contract_info(address)
         
         findings = []
-        bytecode = None
+        source = info.get("source", "")
+        bytecode = info.get("bytecode")
         
         # 2. 静态分析
-        source = contract_info.get("source", "")
         if source:
             log.info("  Static analysis (source available)...")
             static_findings = self.static.analyze(
                 source,
-                contract_name=contract_info.get("name", ""),
-                compiler=contract_info.get("compiler", "")
+                contract_name=info.get("name", ""),
+                compiler=info.get("compiler", "")
             )
             findings.extend(static_findings)
-        else:
-            # 无源码，获取字节码（只取一次）
-            log.info("  No source code, fetching bytecode...")
-            bytecode = self.bscscan.get_bytecode(address)
-            if bytecode:
-                contract_info["has_bytecode"] = True
-                bc_findings = self._analyze_bytecode_opcodes(bytecode)
-                findings.extend(bc_findings)
+        elif bytecode:
+            log.info("  No source code, analyzing bytecode...")
+            bc_findings = self._analyze_bytecode_opcodes(bytecode)
+            findings.extend(bc_findings)
         
         # 3. AI 审计
         if use_ai:
@@ -71,8 +65,8 @@ class Scanner:
                 log.info("  Filtered %d known false positives", filtered)
         
         # 5. 生成报告
-        report = ReportGenerator.generate(address, contract_info, findings)
-        report["balance_bnb"] = balance
+        report = ReportGenerator.generate(address, info, findings)
+        report["balance_bnb"] = info.get("balance_bnb", 0)
         
         # 6. 持久化
         if save:

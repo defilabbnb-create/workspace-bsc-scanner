@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).parent.parent
 
 class Config:
-    # BscScan
+    # BscScan (可选，有 Key 时用于获取已验证源码)
     BSCSCAN_API_KEY = os.getenv("BSCSCAN_API_KEY", "")
     BSCSCAN_BASE = "https://api.bscscan.com/api"
     
