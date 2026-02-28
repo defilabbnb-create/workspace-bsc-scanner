@@ -40,16 +40,6 @@ class BatchScanner:
         self._scanner = Scanner()
         self._chain = BscChain()
         self._executor = ThreadPoolExecutor(max_workers=self.max_concurrent)
-        self._lock = asyncio.Lock()
-        self._rpc_counter = 0
-    
-    async def _rpc_throttled(self, fn, *args):
-        """带限速的 RPC 调用"""
-        async with self._lock:
-            self._rpc_counter += 1
-            if self._rpc_counter > 1 and self.rpc_delay_ms > 0:
-                await asyncio.sleep(self.rpc_delay_ms / 1000.0)
-        return fn(*args)
     
     def _scan_single(self, address: str) -> dict:
         """扫描单个合约（线程安全）"""
@@ -64,54 +54,44 @@ class BatchScanner:
         addresses: list[str],
         callback: Callable[[int, int, dict], None] = None,
     ) -> list[dict]:
-        """并发批量扫描
-        
-        Args:
-            addresses: 地址列表
-            callback: 进度回调 (current, total, report)
-        
-        Returns:
-            扫描结果列表
-        """
+        """并发批量扫描"""
         total = len(addresses)
         results = []
+        sem = asyncio.Semaphore(self.max_concurrent)
+        loop = asyncio.get_running_loop()
         
         log.info("Starting batch scan: %d addresses, concurrency=%d",
                  total, self.max_concurrent)
         
-        # 创建异步任务
-        tasks = []
-        for i, addr in enumerate(addresses):
-            task = asyncio.get_event_loop().run_in_executor(
-                self._executor,
-                self._scan_single,
-                addr
-            )
-            tasks.append((addr, task))
+        async def _scan_with_sem(addr: str) -> dict:
+            async with sem:
+                if self.rpc_delay_ms > 0:
+                    await asyncio.sleep(self.rpc_delay_ms / 1000.0)
+                return await loop.run_in_executor(
+                    self._executor, self._scan_single, addr
+                )
         
-        # 执行并收集结果
+        tasks = [_scan_with_sem(addr) for addr in addresses]
+        
         completed = 0
-        for addr, task in tasks:
-            report = await task
+        for coro in asyncio.as_completed(tasks):
+            report = await coro
             results.append(report)
             completed += 1
             
-            # 进度回调
             if callback:
                 try:
                     callback(completed, total, report)
                 except Exception as e:
                     log.debug("Callback failed: %s", e)
             
-            # 日志
             if "error" not in report:
-                r = report.get("risk_score", 0)
-                level = report.get("risk_level", "")
                 log.info("[%d/%d] %s - Risk: %d/%s",
-                         completed, total, addr[:10], r, level)
+                         completed, total, report["address"][:10],
+                         report.get("risk_score", 0), report.get("risk_level", ""))
             else:
                 log.warning("[%d/%d] %s - Error: %s",
-                            completed, total, addr[:10], report["error"])
+                            completed, total, report["address"][:10], report["error"])
         
         log.info("Batch scan complete: %d/%d succeeded",
                  len([r for r in results if "error" not in r]), total)
