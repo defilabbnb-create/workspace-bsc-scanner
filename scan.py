@@ -1,150 +1,147 @@
 #!/usr/bin/env python3
-"""BSC Scanner CLI"""
-import sys
-import json
-import logging
+"""BSC Scanner CLI - Scan contracts on BSC chain."""
 import argparse
-import asyncio
+import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-
 from src.scanner import Scanner
-from src.report import ReportGenerator
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    datefmt="%H:%M:%S"
-)
+from src.monitor import ContractMonitor
+from src.batch_scanner import BatchScanner
+from src.db import Database
 
 
 def main():
-    parser = argparse.ArgumentParser(description="BSC Smart Contract Scanner")
-    parser.add_argument("address", nargs="?", help="合约地址")
-    parser.add_argument("-b", "--batch", help="批量地址文件（每行一个）")
-    parser.add_argument("--no-ai", action="store_true", help="跳过 AI 审计")
-    parser.add_argument("-o", "--output", choices=["json", "md", "both"], default="both")
-    parser.add_argument("--leaderboard", action="store_true", help="显示风险排行榜")
-    parser.add_argument("--monitor", action="store_true", help="启动新合约部署监听")
-    parser.add_argument("--min-balance", type=float, default=0.0,
-                       help="监听模式：最小 BNB 余额阈值（默认：0）")
+    parser = argparse.ArgumentParser(
+        description="BSC Scanner CLI - Scan contracts on BSC chain",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  %(prog)s scan 0x123... --no-ai          # Scan single contract without AI
+  %(prog)s batch addresses.txt           # Batch scan from file
+  %(prog)s batch --recent 10             # Scan last 10 blocks
+  %(prog)s monitor --min-balance 1.0     # Start WebSocket monitoring
+  %(prog)s leaderboard --limit 20        # Show risk leaderboard
+  %(prog)s stats                         # Show statistics
+        """
+    )
     
-    # 批量并发扫描
-    parser.add_argument("--batch-concurrent", action="store_true",
-                       help="启用并发批量扫描（默认顺序扫描）")
-    parser.add_argument("--concurrency", type=int, default=None,
-                       help="并发数（默认：Config.MAX_CONCURRENT）")
-    parser.add_argument("--rpc-delay", type=int, default=200,
-                       help="RPC 调用间隔毫秒（默认：200，避免限流）")
-    parser.add_argument("--new-contracts", type=int, dest="new_contracts_blocks",
-                       help="从链上获取最近 N 个区块的新合约作为输入")
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true",
+        help="Enable verbose output"
+    )
+    
+    parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Skip AI analysis"
+    )
+    
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    
+    # scan command
+    scan_parser = subparsers.add_parser(
+        "scan",
+        help="Scan single contract"
+    )
+    scan_parser.add_argument(
+        "address",
+        help="Contract address to scan"
+    )
+    scan_parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Skip AI analysis for this contract"
+    )
+    
+    # batch command
+    batch_parser = subparsers.add_parser(
+        "batch",
+        help="Batch scan from file or recent blocks"
+    )
+    batch_parser.add_argument(
+        "file",
+        nargs="?",
+        help="File containing addresses (for batch scan)"
+    )
+    batch_parser.add_argument(
+        "--concurrent",
+        type=int,
+        default=5,
+        help="Number of concurrent scans (default: 5)"
+    )
+    batch_parser.add_argument(
+        "--recent",
+        type=int,
+        help="Scan last N blocks for new contracts"
+    )
+    
+    # monitor command
+    monitor_parser = subparsers.add_parser(
+        "monitor",
+        help="Start WebSocket monitoring"
+    )
+    monitor_parser.add_argument(
+        "--min-balance",
+        type=float,
+        help="Minimum balance for monitoring"
+    )
+    
+    # leaderboard command
+    leaderboard_parser = subparsers.add_parser(
+        "leaderboard",
+        help="Show risk leaderboard"
+    )
+    leaderboard_parser.add_argument(
+        "--limit",
+        type=int,
+        default=20,
+        help="Number of results (default: 20)"
+    )
+    
+    # stats command
+    stats_parser = subparsers.add_parser(
+        "stats",
+        help="Show statistics"
+    )
     
     args = parser.parse_args()
     
-    # 监听模式
-    if args.monitor:
-        from src.monitor import monitor
-        logging.info("Starting contract monitor...")
-        try:
-            asyncio.run(monitor(min_balance_bnb=args.min_balance))
-        except KeyboardInterrupt:
-            print("\nMonitor stopped")
-        return
-    
-    scanner = Scanner()
-    
-    if args.leaderboard:
-        board = scanner.get_leaderboard()
-        if not board:
-            print("暂无扫描记录")
-            return
-        print(f"{'排名':<4} {'地址':<44} {'合约':<20} {'风险':<6} {'等级':<10} {'发现':<6}")
-        print("-" * 90)
-        for i, r in enumerate(board, 1):
-            print(f"{i:<4} {r['address']:<44} {r['contract_name'][:18]:<20} "
-                  f"{r['risk_score']:<6} {r['risk_level']:<10} {r['total_findings']:<6}")
-        return
-    
-    if not args.address and not args.batch:
+    if not args.command:
         parser.print_help()
-        return
+        sys.exit(0)
     
-    # 单个或批量
-    if args.batch_concurrent:
-        from src.batch_scanner import BatchScanner
+    # Execute command
+    if args.command == "scan":
+        scanner = Scanner()
+        scanner.scan(args.address, no_ai=args.no_ai)
         
-        # 从文件读取地址
-        if args.batch:
-            addresses = BatchScanner.read_addresses_from_file(args.batch)
-        # 从链上获取新合约
-        elif args.new_contracts_blocks:
-            batch_scanner = BatchScanner(
-                max_concurrent=args.concurrency,
-                rpc_delay_ms=args.rpc_delay,
-                use_ai=not args.no_ai,
-            )
-            addresses = batch_scanner.get_new_contracts(
-                blocks=args.new_contracts_blocks,
-                min_balance=args.min_balance,
-            )
-            batch_scanner.close()
+    elif args.command == "batch":
+        if args.recent:
+            scanner = BatchScanner()
+            scanner.scan_recent(args.recent)
+        elif args.file:
+            scanner = BatchScanner()
+            scanner.batch_scan(args.file, concurrent=args.concurrent)
         else:
-            print("错误：并发模式需要 --batch 或 --new-contracts")
-            return
+            batch_parser.print_help()
+            sys.exit(1)
+            
+    elif args.command == "monitor":
+        monitor = ContractMonitor()
+        monitor.start(min_balance=args.min_balance)
         
-        if not addresses:
-            print("无地址可扫描")
-            return
+    elif args.command == "leaderboard":
+        scanner = Scanner()
+        scanner.show_leaderboard(limit=args.limit)
         
-        # 进度回调
-        def progress(current, total, report):
-            print(f"\r[{current}/{total}] {report.get('address', '')[:10]}...", end="")
+    elif args.command == "stats":
+        scanner = Scanner()
+        scanner.show_stats()
         
-        batch_scanner = BatchScanner(
-            max_concurrent=args.concurrency,
-            rpc_delay_ms=args.rpc_delay,
-            use_ai=not args.no_ai,
-        )
-        reports = batch_scanner.scan_batch_sync(addresses, callback=progress)
-        batch_scanner.close()
-        
-        # 汇总统计
-        summary = batch_scanner.get_summary(reports)
-        print(f"\n\n📊 批量扫描汇总:")
-        print(f"   总数：{summary['total']} | 成功：{summary['succeeded']} | 失败：{summary['failed']}")
-        print(f"   平均风险: {summary['average_risk']} | 最高风险: {summary['max_risk']} ({summary['max_risk_address'][:10]})")
-        print(f"   发现: {summary['total_findings']} | 分布: {summary['risk_distribution']}")
-    elif args.batch:
-        with open(args.batch) as f:
-            addresses = [line.strip() for line in f if line.strip() and line.strip().startswith("0x")]
-        reports = scanner.scan_batch(addresses, use_ai=not args.no_ai)
     else:
-        reports = [scanner.scan(args.address, use_ai=not args.no_ai)]
-    
-    # 输出
-    for report in reports:
-        if "error" in report:
-            print(f"❌ {report['address']}: {report['error']}")
-            continue
-        
-        if args.output in ("json", "both"):
-            out_path = Path("data") / f"scan_{report['address'][:10]}.json"
-            out_path.parent.mkdir(exist_ok=True)
-            out_path.write_text(ReportGenerator.to_json(report))
-            print(f"📄 JSON: {out_path}")
-        
-        if args.output in ("md", "both"):
-            md = ReportGenerator.to_markdown(report)
-            out_path = Path("data") / f"scan_{report['address'][:10]}.md"
-            out_path.write_text(md)
-            print(f"📝 MD: {out_path}")
-        
-        # 摘要
-        s = report["summary"]
-        print(f"\n🔍 {report['address']}")
-        print(f"   合约: {report['contract_name']} | 风险: {report['risk_score']}/100 ({report['risk_level']})")
-        print(f"   🔴{s['critical']} 🟠{s['high']} 🟡{s['medium']} 🔵{s['low']} ⚪{s['informational']}")
+        parser.print_help()
+        sys.exit(1)
 
 
 if __name__ == "__main__":

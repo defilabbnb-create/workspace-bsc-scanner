@@ -5,3 +5,7 @@ data/*.db
 data/*.json
 data/*.md
 .env
+finetune/raw/
+finetune/scraper.db
+finetune/training.db
+*.db-journal
