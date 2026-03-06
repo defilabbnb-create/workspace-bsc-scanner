@@ -4,6 +4,7 @@ import itertools
 import json
 import requests
 from web3 import Web3
+from web3.middleware import ExtraDataToPOAMiddleware
 from .config import Config
 
 log = logging.getLogger(__name__)
@@ -22,6 +23,10 @@ class BscChain:
             if rpc in self._w3_cache:
                 return self._w3_cache[rpc]
             w3 = Web3(Web3.HTTPProvider(rpc, request_kwargs={"timeout": 10}))
+            
+            # ✅ 注入 PoA 中间件（BSC 必需，Web3.py 7.x 版本）
+            w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+            
             try:
                 if w3.is_connected():
                     self._w3_cache[rpc] = w3
@@ -92,17 +97,17 @@ class BscChain:
             return None
     
     def get_source_code(self, address: str) -> dict | None:
-        """尝试从 BscScan 获取源码（有 API Key 时）"""
-        if not Config.BSCSCAN_API_KEY:
+        """尝试从小鱼 API 中转站获取源码"""
+        if not Config.XIAOYU_API_KEY:
             return None
         try:
             params = {
                 "module": "contract",
                 "action": "getsourcecode",
                 "address": address,
-                "apikey": Config.BSCSCAN_API_KEY,
+                "apikey": Config.XIAOYU_API_KEY,
             }
-            r = requests.get(Config.BSCSCAN_BASE, params=params, timeout=15)
+            r = requests.get(Config.XIAOYU_BASE, params=params, timeout=15)
             data = r.json()
             if data.get("status") == "1":
                 item = data["result"][0]

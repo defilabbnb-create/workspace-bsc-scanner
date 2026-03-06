@@ -1,90 +1,156 @@
-"""主扫描器 - 串联所有模块"""
+"""主扫描器 - 串联所有模块（整合 MasterOrchestrator）"""
+import asyncio
 import logging
-from .config import Config
-from .bsc_chain import BscChain
-from .static_analyzer import StaticAnalyzer
-from .ai_auditor import AIAuditor
-from .report import ReportGenerator
-from .db import Database
+import os
+from datetime import datetime
+from typing import Optional
+from src.config import Config
+from src.orchestrator import MasterOrchestrator
+from src.db import Database
 
 log = logging.getLogger(__name__)
 
 
 class Scanner:
-    def __init__(self, config=None):
+    """
+    主扫描器 - 整合 MasterOrchestrator 与多智能体系统
+
+    保持向后兼容的同步接口，内部使用异步 orchestrator
+    """
+
+    def __init__(self, config=None, enable_telegram_push=None, network: str = "bsc_mainnet"):
         self.config = config or Config.load()
-        self.chain = BscChain()
-        self.static = StaticAnalyzer()
-        self.ai = AIAuditor()
+        self.network = network
+
+        # 使用新的 MasterOrchestrator
+        self.orchestrator = MasterOrchestrator()
+
+        # 数据库（用于持久化和误报过滤）
         self.db = Database()
         self._fp_rules = set(self.db.get_false_positive_rules())
-    
-    def scan(self, address: str, use_ai: bool = True, save: bool = True) -> dict:
-        """扫描单个合约地址"""
+
+        # Telegram 推送（可选）
+        self.enable_telegram_push = enable_telegram_push if enable_telegram_push is not None else os.getenv("TG_PUSH") == "1"
+        self.telegram_pusher = None
+        if self.enable_telegram_push:
+            try:
+                from src.telegram_pusher import TelegramPusher
+                self.telegram_pusher = TelegramPusher(target=os.getenv("TG_TARGET", "David"))
+                log.info("✅ Telegram 推送已启用")
+            except Exception as e:
+                log.warning("⚠️ Telegram 推送初始化失败: %s", e)
+
+    def scan(
+        self,
+        address: str,
+        use_ai: bool = True,
+        save: bool = True,
+        enable_poa: bool = False,
+        network: Optional[str] = None
+    ) -> dict:
+        """
+        扫描单个合约地址
+
+        Args:
+            address: 合约地址
+            use_ai: 是否启用 AI 审计
+            save: 是否保存到数据库
+            enable_poa: 是否生成 PoA
+            network: 目标网络（默认使用初始化时的网络）
+
+        Returns:
+            扫描报告字典
+        """
         address = address.strip().lower()
-        log.info("Scanning %s ...", address)
-        
-        # 1. 获取合约信息
-        info = self.chain.get_contract_info(address)
-        
-        findings = []
-        source = info.get("source", "")
-        bytecode = info.get("bytecode")
-        
-        # 2. 静态分析
-        if source:
-            log.info("  Static analysis (source available)...")
-            static_findings = self.static.analyze(
-                source,
-                contract_name=info.get("name", ""),
-                compiler=info.get("compiler", "")
+        target_network = network or self.network
+
+        log.info("Scanning %s on %s...", address, target_network)
+
+        # 使用 MasterOrchestrator 执行异步扫描
+        try:
+            report = asyncio.run(
+                self.orchestrator.orchestrate(
+                    address=address,
+                    network=target_network,
+                    enable_ai=use_ai,
+                    enable_poa=enable_poa
+                )
             )
-            findings.extend(static_findings)
-        elif bytecode:
-            log.info("  No source code, analyzing bytecode...")
-            bc_findings = self._analyze_bytecode_opcodes(bytecode)
-            findings.extend(bc_findings)
-        
-        # 3. AI 审计
-        if use_ai:
-            log.info("  AI audit...")
-            if source:
-                ai_findings = self.ai.audit_source(source)
-            elif bytecode:
-                ai_findings = self.ai.audit_bytecode(bytecode)
-            else:
-                ai_findings = []
-            findings.extend(ai_findings)
-        
-        # 4. 过滤已知误报
-        if self._fp_rules:
-            before = len(findings)
-            findings = [f for f in findings if f["rule_id"] not in self._fp_rules]
-            filtered = before - len(findings)
+        except Exception as e:
+            log.error("Orchestration failed: %s", e)
+            # 返回错误报告
+            return {
+                "address": address,
+                "network": target_network,
+                "status": "error",
+                "error": str(e),
+                "risk_score": 0,
+                "risk_level": "UNKNOWN",
+                "total_findings": 0,
+                "findings": []
+            }
+
+        # 统一 orchestrator 报告结构，兼容旧存储/展示层
+        report.setdefault("address", address)
+        report.setdefault("network", target_network)
+        report.setdefault("scan_time", datetime.now().isoformat())
+        report.setdefault("summary", report.get("severity_breakdown", {}))
+        report.setdefault("contract_name", report.get("name", ""))
+
+        # 过滤已知误报
+        if self._fp_rules and report.get("findings"):
+            before = len(report["findings"])
+            report["findings"] = [
+                f for f in report["findings"]
+                if f.get("rule_id") not in self._fp_rules
+            ]
+            filtered = before - len(report["findings"])
             if filtered:
                 log.info("  Filtered %d known false positives", filtered)
-        
-        # 5. 生成报告
-        report = ReportGenerator.generate(address, info, findings)
-        report["balance_bnb"] = info.get("balance_bnb", 0)
-        
-        # 6. 持久化
+                report["total_findings"] = len(report["findings"])
+
+        # 持久化
         if save:
-            scan_id = self.db.save_scan(report)
-            report["scan_id"] = scan_id
-            log.info("  Saved scan #%d", scan_id)
-        
-        log.info("  Done: risk=%d/%s, findings=%d",
-                 report["risk_score"], report["risk_level"], len(findings))
+            try:
+                scan_id = self.db.save_scan(report)
+                report["scan_id"] = scan_id
+                log.info("  Saved scan #%d", scan_id)
+            except Exception as e:
+                log.warning("  Failed to save scan: %s", e)
+
+        # Telegram 推送（高危合约）
+        if self.telegram_pusher and report.get("risk_score", 0) >= 80:
+            try:
+                self.telegram_pusher.push(report)
+            except Exception as e:
+                log.warning("  Telegram 推送失败: %s", e)
+
+        log.info(
+            "  Done: risk=%d/%s, findings=%d",
+            report.get("risk_score", 0),
+            report.get("risk_level", "UNKNOWN"),
+            report.get("total_findings", 0)
+        )
         return report
     
-    def scan_batch(self, addresses: list[str], use_ai: bool = True) -> list[dict]:
+    def scan_batch(
+        self,
+        addresses: list[str],
+        use_ai: bool = True,
+        enable_poa: bool = False,
+        network: Optional[str] = None,
+    ) -> list[dict]:
         """批量扫描"""
         results = []
         for i, addr in enumerate(addresses, 1):
             log.info("[%d/%d] %s", i, len(addresses), addr)
             try:
-                report = self.scan(addr, use_ai=use_ai)
+                report = self.scan(
+                    addr,
+                    use_ai=use_ai,
+                    enable_poa=enable_poa,
+                    network=network,
+                )
                 results.append(report)
             except Exception as e:
                 log.error("Failed to scan %s: %s", addr, e)
@@ -94,6 +160,10 @@ class Scanner:
     def get_leaderboard(self, limit=20) -> list[dict]:
         """获取风险排行榜"""
         return self.db.get_leaderboard(limit)
+
+    def get_statistics(self) -> dict:
+        """获取 orchestrator 统计信息"""
+        return self.orchestrator.get_statistics()
     
     @staticmethod
     def _analyze_bytecode_opcodes(bytecode: str) -> list[dict]:
