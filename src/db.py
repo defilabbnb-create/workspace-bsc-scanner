@@ -64,17 +64,19 @@ class Database:
     
     def save_scan(self, report: dict) -> int:
         """保存扫描报告，返回 scan_id"""
-        s = report.get("summary", {})
+        s = report.get("summary") or report.get("severity_breakdown", {})
+        scan_time = report.get("scan_time") or report.get("timestamp") or datetime.now(timezone.utc).isoformat()
+        contract_name = report.get("contract_name") or report.get("name", "")
         with self._conn() as conn:
             cur = conn.execute(
                 """INSERT INTO scans 
                    (address, contract_name, risk_score, risk_level, total_findings,
                     critical_count, high_count, medium_count, report_json, scan_time)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (report["address"], report.get("contract_name", ""),
+                (report["address"], contract_name,
                  report["risk_score"], report["risk_level"], report["total_findings"],
                  s.get("critical", 0), s.get("high", 0), s.get("medium", 0),
-                 json.dumps(report, ensure_ascii=False), report["scan_time"])
+                 json.dumps(report, ensure_ascii=False), scan_time)
             )
             scan_id = cur.lastrowid
             
@@ -127,6 +129,12 @@ class Database:
             ).fetchall()
             return [r["finding_rule_id"] for r in rows]
     
+    def get_scanned_addresses(self) -> list[str]:
+        """获取所有已扫描地址（用于断点续传）"""
+        with self._conn() as conn:
+            rows = conn.execute("SELECT DISTINCT address FROM scans").fetchall()
+            return [r["address"] for r in rows]
+    
     def get_stats(self) -> dict:
         """仪表盘统计数据"""
         with self._conn() as conn:
@@ -136,6 +144,9 @@ class Database:
             ).fetchone()[0]
             avg_risk = conn.execute(
                 "SELECT COALESCE(AVG(risk_score), 0) FROM scans"
+            ).fetchone()[0]
+            today_scans = conn.execute(
+                "SELECT COUNT(*) FROM scans WHERE DATE(scan_time) = DATE('now', 'localtime')"
             ).fetchone()[0]
             
             row = conn.execute("""
@@ -160,9 +171,27 @@ class Database:
             "total": total,
             "high_risk": high_risk,
             "avg_risk": round(avg_risk, 1),
+            "today_scans": today_scans,
             "risk_dist": {
+                "critical": row["critical"], "high": row["high"],
+                "medium": row["medium"], "low": row["low"], "safe": row["safe"],
+            },
+            "risk_distribution": {
                 "critical": row["critical"], "high": row["high"],
                 "medium": row["medium"], "low": row["low"], "safe": row["safe"],
             },
             "trend": [{"date": r["date"], "count": r["count"]} for r in trend],
         }
+    
+    def get_recent_scans(self, limit: int = 10) -> list[dict]:
+        """获取最近扫描记录"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, contract_name as name, risk_score, 
+                   datetime(scan_time) as scanned_at 
+                   FROM scans 
+                   ORDER BY scan_time DESC 
+                   LIMIT ?""",
+                (limit,)
+            ).fetchall()
+            return [dict(r) for r in rows]

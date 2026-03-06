@@ -93,9 +93,12 @@ class Scanner:
         # 统一 orchestrator 报告结构，兼容旧存储/展示层
         report.setdefault("address", address)
         report.setdefault("network", target_network)
-        report.setdefault("scan_time", datetime.now().isoformat())
+        report.setdefault("timestamp", datetime.now().isoformat())
+        report.setdefault("scan_time", report.get("timestamp", datetime.now().isoformat()))
         report.setdefault("summary", report.get("severity_breakdown", {}))
-        report.setdefault("contract_name", report.get("name", ""))
+        report.setdefault("contract_name", report.get("name", report.get("contract_name", "")))
+        report.setdefault("capability_coverage", {})
+        report.setdefault("degraded_flags", [])
 
         # 过滤已知误报
         if self._fp_rules and report.get("findings"):

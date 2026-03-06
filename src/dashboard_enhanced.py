@@ -173,10 +173,12 @@ elif page == "🔍 单个扫描":
                     st.success("✅ 扫描完成！")
                     
                     # 显示结果
+                    capability_coverage = result.get("capability_coverage", {})
+                    degraded_flags = result.get("degraded_flags", [])
                     col1, col2, col3 = st.columns(3)
                     
                     with col1:
-                        st.metric("风险分", result["risk_score"])
+                        st.metric("风险分", result.get("risk_score", 0))
                     
                     with col2:
                         risk_color = {
@@ -185,13 +187,19 @@ elif page == "🔍 单个扫描":
                             "MEDIUM": "🟡",
                             "LOW": "🟢",
                             "SAFE": "🔵"
-                        }.get(result["risk_level"], "⚪")
-                        st.metric("风险等级", f"{risk_color} {result['risk_level']}")
+                        }.get(result.get("risk_level", "UNKNOWN"), "⚪")
+                        st.metric("风险等级", f"{risk_color} {result.get('risk_level', 'UNKNOWN')}")
                     
                     with col3:
-                        st.metric("漏洞数", result["total_findings"])
-                    
-                    st.markdown("---")
+                        st.metric("漏洞数", result.get("total_findings", 0))
+
+                    if capability_coverage or degraded_flags:
+                        st.markdown("---")
+                        meta_col1, meta_col2 = st.columns(2)
+                        with meta_col1:
+                            st.caption(f"能力覆盖: {capability_coverage}")
+                        with meta_col2:
+                            st.caption(f"降级标记: {degraded_flags or ['none']}")
                     
                     # 漏洞详情
                     if result["findings"]:
