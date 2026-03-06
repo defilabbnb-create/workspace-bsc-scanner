@@ -125,7 +125,7 @@ with st.sidebar:
     page = st.radio("导航", PAGE_OPTIONS, label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"🕐 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    if st.button("刷新当前页面", use_container_width=True):
+    if st.button("刷新当前页面", width="stretch"):
         st.rerun()
 
 
@@ -233,7 +233,7 @@ def render_pipeline_diagram() -> None:
         margin=dict(l=10, r=10, t=10, b=10),
         height=300,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 
@@ -287,14 +287,14 @@ if page == "🏠 仪表盘":
             )]
         )
         fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=300, margin=dict(l=0, r=0, t=10, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     section("高危合约排行榜", "优先关注已经输出高风险结果的地址。")
     leaderboard = db.get_leaderboard(limit=10)
     if leaderboard:
         df = pd.DataFrame(leaderboard)
         df["地址"] = df["address"].apply(lambda x: f"{x[:8]}...{x[-6:]}")
-        st.dataframe(df[["地址", "risk_score", "risk_level", "total_findings", "scan_time"]], use_container_width=True, hide_index=True)
+        st.dataframe(df[["地址", "risk_score", "risk_level", "total_findings", "scan_time"]], width="stretch", hide_index=True)
     else:
         st.info("暂无扫描数据")
 
@@ -361,7 +361,7 @@ elif page == "⏱️ 批次分析":
     col1, col2 = st.columns([1.2, 1])
     with col1:
         section("执行控制", "运行每小时批次分析脚本，并直接查看日志。")
-        if st.button("🚀 立即触发批次分析", type="primary", use_container_width=True):
+        if st.button("🚀 立即触发批次分析", type="primary", width="stretch"):
             ok, output = run_command(["./venv/bin/python", "scripts/hourly_contract_analyzer.py"], timeout=600)
             if ok:
                 st.success("批次分析完成")
@@ -386,7 +386,7 @@ elif page == "🔍 单个扫描":
     with col3:
         network = st.selectbox("网络", ["bsc_mainnet", "bsc_testnet"])
 
-    if st.button("开始扫描", type="primary", use_container_width=True):
+    if st.button("开始扫描", type="primary", width="stretch"):
         if not address or len(address) != 42 or not address.startswith("0x"):
             st.error("请输入有效合约地址")
         else:
@@ -414,7 +414,7 @@ elif page == "🔍 单个扫描":
                         data=json.dumps(result, ensure_ascii=False, indent=2),
                         file_name=f"{address.lower()}_report.json",
                         mime="application/json",
-                        use_container_width=True,
+                        width="stretch",
                     )
                 except Exception as e:
                     st.error(f"扫描失败: {e}")
@@ -431,7 +431,7 @@ elif page == "🗃️ 历史采集":
 
     left, right = st.columns(2)
     with left:
-        if st.button("启动历史索引", type="primary", use_container_width=True):
+        if st.button("启动历史索引", type="primary", width="stretch"):
             ok, output = run_command([
                 "./venv/bin/python", "src/historical_scanner.py",
                 "--index",
@@ -443,7 +443,7 @@ elif page == "🗃️ 历史采集":
             st.text_area("索引输出", output, height=280)
     with right:
         scan_limit = st.number_input("历史扫描数量", min_value=1, value=100, step=50)
-        if st.button("启动历史扫描", use_container_width=True):
+        if st.button("启动历史扫描", width="stretch"):
             ok, output = run_command([
                 "./venv/bin/python", "src/historical_scanner.py",
                 "--scan",
@@ -468,7 +468,7 @@ elif page == "📋 批量扫描":
         preview = temp_file.read_text(errors="ignore").splitlines()[:10]
         st.text_area("文件预览", "\n".join(preview), height=140)
 
-        if st.button("开始批量扫描", type="primary", use_container_width=True):
+        if st.button("开始批量扫描", type="primary", width="stretch"):
             progress_bar = st.progress(0)
             status_text = st.empty()
             metric_cols = st.columns(4)
@@ -519,7 +519,7 @@ elif page == "📊 扫描历史":
     else:
         leaderboard = db.get_leaderboard(limit=20)
         if leaderboard:
-            st.dataframe(pd.DataFrame(leaderboard), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(leaderboard), width="stretch", hide_index=True)
         else:
             st.info("暂无扫描历史")
 
@@ -550,7 +550,7 @@ elif page == "📦 合约分类":
                 render_contract_meta(contract)
                 meta = contract.get("metadata", {}) or {}
                 if contract["scan_status"] == "collected":
-                    if st.button("立即扫描", key=f"scan_{contract['address']}", use_container_width=True):
+                    if st.button("立即扫描", key=f"scan_{contract['address']}", width="stretch"):
                         try:
                             result = scanner.scan(contract["address"], use_ai=(meta.get("broad_category") == "dapp"), save=True)
                             db.update_observed_contract_scan_result(contract["address"], "scanned", result)
