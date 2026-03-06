@@ -2,6 +2,7 @@
 规划智能体 - 分析合约并制定执行计划
 """
 import logging
+import shutil
 from typing import Dict, List, Any
 from dataclasses import dataclass
 
@@ -98,12 +99,13 @@ class PlanningAgent(AnalysisAgent):
             contract_type = 'unknown'
         
         # 3. 计算 capability / degraded mode
+        slither_available = shutil.which('slither') is not None
         capability_coverage = {
             'has_source': has_source,
             'has_bytecode': has_bytecode,
             'ai_enabled': bool(enable_ai),
             'poa_enabled': bool(enable_poa),
-            'slither_available': True,
+            'slither_available': slither_available,
         }
         degraded_flags: List[str] = []
 
@@ -113,6 +115,8 @@ class PlanningAgent(AnalysisAgent):
             degraded_flags.append('ai_disabled')
         if not enable_poa:
             degraded_flags.append('poa_disabled')
+        if not slither_available:
+            degraded_flags.append('slither_unavailable')
         
         # 4. 制定执行计划
         plan = self._create_execution_plan(

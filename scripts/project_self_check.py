@@ -81,12 +81,22 @@ def check_schema_grep() -> bool:
     return code in (0, 1)
 
 
+def check_focus_audit() -> bool:
+    code, output = run([str(PYTHON), "scripts/project_focus_audit.py"])
+    passed = code == 0 and "ON_TARGET" in output
+    print("[focus-audit]", "PASS" if passed else "FAIL")
+    for line in output.splitlines()[-12:]:
+        print("   ", line)
+    return passed
+
+
 if __name__ == "__main__":
     checks = {
         "py_compile": check_py_compile(),
         "imports": check_imports(),
         "schema_grep": check_schema_grep(),
         "integration": check_integration(),
+        "focus_audit": check_focus_audit(),
     }
     print("\n[summary]")
     for name, ok in checks.items():

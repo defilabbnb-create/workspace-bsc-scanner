@@ -1,7 +1,7 @@
 # TASKS_ACTIVE.md
 
 ## doing
-- [ ] 精准提交本轮 dashboard 收敛改动
+- [ ] 精准提交本轮闭环增强改动（slither 探测 + self-check 联动 focus-audit）
 - [ ] 每轮优化后自动运行 self-check + focus-audit
 - [ ] 继续核对 dashboard / db 统计口径是否完全统一
 - [ ] 控制回复长度，避免重复回报导致上下文膨胀
