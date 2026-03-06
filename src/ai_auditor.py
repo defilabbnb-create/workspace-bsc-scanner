@@ -6,73 +6,67 @@ from .config import Config
 
 log = logging.getLogger(__name__)
 
-AUDIT_PROMPT = """你是资深 EVM 智能合约安全审计专家。请对以下 BSC 合约做全面安全审计。
+# 优化后的 AUDIT_PROMPT（增强版）
+AUDIT_PROMPT = """你是智能合约安全专家。分析以下 Solidity 合约，找出安全漏洞。
 
-## 必查漏洞清单（按严重性排序）
+## 重点检查（按优先级）
 
-### CRITICAL
-- **Reentrancy**: 外部调用前未更新状态，跨函数重入，read-only reentrancy
-- **Bad Access Control**: 缺少 onlyOwner/权限检查，tx.origin 鉴权，未保护的初始化函数
-- **Proxy Insecurities**: 未初始化的代理，storage 冲突，delegatecall 到不可信地址
+### 1. 重入攻击 (CRITICAL)
+- 外部调用（call/transfer/send）后才更新状态变量
+- 示例：先 call 后 balance = 0
 
-### HIGH
-- **Unchecked Returns**: 未检查 transfer/send/call 返回值，低级调用无 require
-- **Oracle Manipulation**: 单一价格源，可被闪电贷操纵的 TWAP，过期价格
-- **Logic Errors**: 条件判断反转，状态机跳跃，边界条件遗漏
+### 2. 权限控制 (HIGH)
+- 关键函数缺少 onlyOwner 或 modifier
+- 任何人都可以调用的敏感函数（setOwner, withdraw, mint 等）
+- 使用 tx.origin 做权限检查
 
-### MEDIUM
-- **Arithmetic Errors**: Solidity <0.8 无 SafeMath，类型转换截断，除零
-- **Precision Errors**: 先除后乘精度丢失，小数位不匹配，舍入方向错误
-- **Slippage**: 无滑点保护的 swap，deadline 设为 block.timestamp（无效）
+### 3. 未检查返回值 (HIGH)
+- call/transfer/send 未检查返回值
+- 低级调用无 require
 
-### LOW
-- **Unbounded Loops**: 遍历无上限数组，gas 耗尽风险
+### 4. 整数问题 (MEDIUM)
+- Solidity <0.8 无 SafeMath
+- 除零、溢出、精度丢失
 
-## 输出要求
-输出 JSON 数组，每个 finding:
-```json
-[{
-  "rule_id": "reentrancy|precision_errors|arithmetic_errors|bad_access_control|logic_errors|unchecked_returns|proxy_insecurities|slippage|unbounded_loops|oracle_manipulation",
-  "severity": "critical|high|medium|low|informational",
-  "location": "函数名或代码位置",
-  "description": "具体问题描述，引用相关代码",
-  "recommendation": "修复建议",
-  "confidence": "high|medium|low"
-}]
-```
-
-规则：
-- 只报告你确信存在的问题，不要猜测
-- 每个 finding 必须引用具体代码位置
-- 没有发现则输出 []
-- 只输出 JSON，不要其他文字
+### 5. 逻辑错误 (MEDIUM)
+- 条件判断错误
+- 状态机问题
 
 ## 合约代码
 ```solidity
 {source}
-```"""
+```
 
-BYTECODE_PROMPT = """你是资深 EVM 智能合约安全审计专家。以下合约未验证源码，只有字节码。
+## 输出格式
+找到问题输出 JSON 数组，没有问题输出 []：
+```json
+[{{
+  "rule_id": "reentrancy|bad_access_control|unchecked_returns|arithmetic_errors|logic_errors",
+  "severity": "critical|high|medium|low",
+  "location": "函数名",
+  "description": "问题描述（引用具体代码）",
+  "recommendation": "修复建议",
+  "confidence": "high|medium|low"
+}}]
+```
 
-## 关键 opcode 含义
-- SELFDESTRUCT (0xFF): 合约自毁，资金可被转走 → HIGH 风险
-- DELEGATECALL (0xF4): 委托调用，可能被劫持执行逻辑 → HIGH 风险
-- CREATE2 (0xF5): 可预测地址创建合约，可能用于地址碰撞攻击
-- CALLCODE (0xF2): 已废弃的委托调用，比 DELEGATECALL 更危险
-- SSTORE 后紧跟 CALL: 可能的重入模式
-- 大量 JUMPI: 复杂条件分支，可能隐藏后门
+**重要**：
+- 权限控制问题：如果函数修改关键状态（owner, balance, mint）但没有 modifier，必须报告
+- 只输出 JSON，不要其他内容
 
-## 蜜罐特征
-- 限制 transfer/approve 的隐藏条件
-- 黑名单/白名单机制
-- 动态修改交易税
-- 只允许特定地址卖出
+只输出 JSON。"""
+
+BYTECODE_PROMPT = """分析以下智能合约字节码，识别潜在风险。
+
+## 关键特征
+- SELFDESTRUCT (0xFF): 合约可自毁 → HIGH
+- DELEGATECALL (0xF4): 委托调用风险 → HIGH
+- SSTORE + CALL: 可能的重入 → CRITICAL
 
 ## 字节码
 {bytecode}
 
-输出 JSON 数组，每个 finding 包含 rule_id/severity/description/recommendation/confidence。
-只输出 JSON。"""
+输出 JSON 数组（格式同上），只输出 JSON。"""
 
 # severity 到风险分数的映射
 SEVERITY_SCORES = {
@@ -116,13 +110,27 @@ class AIAuditor:
         elif "```" in text:
             text = text.split("```")[1].split("```")[0]
 
+        # 修复常见的 JSON 格式问题
+        # 1. 替换未转义的引号（在 description 中）
+        # 例如：call{value: amount}("") → call{value: amount}(\\"\\")
+        import re
+        text = re.sub(r'(\{[^}]*\})\(""\)', r'\1(\\"\\")' , text)
+        
         try:
             findings = json.loads(text.strip())
             if not isinstance(findings, list):
                 return []
-        except json.JSONDecodeError:
-            log.warning("LLM 返回非 JSON: %s", text[:200])
-            return []
+        except json.JSONDecodeError as e:
+            log.warning("LLM 返回非 JSON: %s (错误: %s)", text[:200], e)
+            # 尝试修复常见问题
+            try:
+                # 移除可能的前缀/后缀
+                if text.startswith('[') and text.endswith(']'):
+                    findings = json.loads(text)
+                else:
+                    return []
+            except:
+                return []
 
         result = []
         for f in findings:

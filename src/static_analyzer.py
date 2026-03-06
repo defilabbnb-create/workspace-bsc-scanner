@@ -11,10 +11,35 @@ log = logging.getLogger(__name__)
 
 # 高危函数签名模式
 DANGEROUS_PATTERNS = {
-    "reentrancy": {
+    "reentrancy_call_value": {
         "pattern": r"\.call\{value:",
         "severity": "critical",
         "desc": "外部调用后修改状态变量，可能存在重入攻击"
+    },
+    "reentrancy_transfer": {
+        "pattern": r"(\.transfer\(|\.send\().*\n.*\w+\s*=",
+        "severity": "critical",
+        "desc": "转账后修改状态，存在重入风险（CEI 模式违反）"
+    },
+    "reentrancy_external_call": {
+        "pattern": r"(\.call\(|\.delegatecall\().*\n.*\w+\[.*\]\s*=",
+        "severity": "critical",
+        "desc": "外部调用后写入存储，高危重入模式"
+    },
+    "flashloan_callback": {
+        "pattern": r"function\s+(executeOperation|onFlashLoan|receiveFlashLoan)",
+        "severity": "high",
+        "desc": "闪电贷回调函数，需检查价格操纵和重入保护"
+    },
+    "flashloan_borrow": {
+        "pattern": r"(flashLoan|flashBorrow|borrow).*\(.*amount",
+        "severity": "high",
+        "desc": "闪电贷借款调用，需验证还款逻辑和滑点保护"
+    },
+    "price_manipulation": {
+        "pattern": r"(getReserves|reserve0|reserve1).*\n.*(price|rate|ratio)",
+        "severity": "critical",
+        "desc": "直接使用余额计算价格，易受闪电贷攻击"
     },
     "delegatecall": {
         "pattern": r"\.delegatecall\(",
@@ -40,6 +65,16 @@ DANGEROUS_PATTERNS = {
         "pattern": r"\.call\{value:\s*\w+\}\(",
         "severity": "high",
         "desc": "任意地址发送 ETH/BNB，检查是否有权限控制"
+    },
+    "unchecked_low_level_call": {
+        "pattern": r"\.call\((?!.*success)",
+        "severity": "high",
+        "desc": "低级调用未检查返回值，可能导致静默失败"
+    },
+    "oracle_manipulation": {
+        "pattern": r"(twap|oracle|chainlink).*\n.*(price|feed)",
+        "severity": "high",
+        "desc": "预言机调用，需验证数据新鲜度和多源验证"
     },
     "block_timestamp": {
         "pattern": r"block\.timestamp",
@@ -102,6 +137,30 @@ HONEYPOT_PATTERNS = {
     },
 }
 
+# 闪电贷专项检测
+FLASHLOAN_PATTERNS = {
+    "flashloan_no_reentrancy_guard": {
+        "pattern": r"(executeOperation|onFlashLoan)(?!.*nonReentrant)",
+        "severity": "critical",
+        "desc": "闪电贷回调缺少重入保护（nonReentrant）"
+    },
+    "flashloan_price_check": {
+        "pattern": r"(flashLoan|flashBorrow).*\n(?!.*require.*price)",
+        "severity": "high",
+        "desc": "闪电贷前未验证价格，易受操纵"
+    },
+    "flashloan_balance_check": {
+        "pattern": r"balanceOf\(address\(this\)\).*\n.*transfer",
+        "severity": "high",
+        "desc": "使用合约余额计算，易受闪电贷攻击"
+    },
+    "unsafe_swap": {
+        "pattern": r"swap\(.*\)(?!.*deadline|.*slippage)",
+        "severity": "high",
+        "desc": "交换操作缺少滑点和截止时间保护"
+    },
+}
+
 
 class StaticAnalyzer:
     def __init__(self):
@@ -109,11 +168,29 @@ class StaticAnalyzer:
         self.all_patterns.update(DANGEROUS_PATTERNS)
         self.all_patterns.update(ACCESS_PATTERNS)
         self.all_patterns.update(HONEYPOT_PATTERNS)
+        self.all_patterns.update(FLASHLOAN_PATTERNS)
     
     def analyze_source(self, source: str, contract_name: str = "") -> list[dict]:
         """对源码做模式匹配分析"""
         findings = []
         lines = source.split("\n")
+        
+        # 特殊处理：价格操纵检测（多行模式）
+        for i in range(len(lines) - 1):
+            line = lines[i]
+            next_line = lines[i + 1] if i + 1 < len(lines) else ""
+            combined = line + "\n" + next_line
+            
+            if re.search(r"(getReserves|reserve0|reserve1)", line, re.IGNORECASE):
+                if re.search(r"(price|rate|ratio)", next_line, re.IGNORECASE):
+                    findings.append({
+                        "rule_id": "price_manipulation",
+                        "severity": "critical",
+                        "description": "直接使用储备量计算价格，易受闪电贷攻击",
+                        "line": i + 1,
+                        "code": line.strip(),
+                        "contract": contract_name,
+                    })
         
         for rule_id, rule in self.all_patterns.items():
             neg_patterns = rule.get("check_negative", [])

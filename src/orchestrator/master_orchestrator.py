@@ -70,7 +70,8 @@ class MasterOrchestrator:
         address: str,
         network: str = "bsc_mainnet",
         enable_ai: bool = True,
-        enable_poa: bool = True
+        enable_poa: bool = True,
+        monitor_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         start_time = datetime.now()
 
@@ -84,7 +85,8 @@ class MasterOrchestrator:
             'network': network,
             'enable_ai': enable_ai,
             'enable_poa': enable_poa,
-            'start_time': start_time
+            'start_time': start_time,
+            'monitor_context': monitor_context or {}
         }
 
         plan_result = await self.planning_agent.execute(context)
@@ -102,6 +104,9 @@ class MasterOrchestrator:
             'contract_type': contract_type,
             'capability_coverage': plan_result.metadata.get('capability_coverage', execution_plan.capability_coverage),
             'degraded_flags': plan_result.metadata.get('degraded_flags', execution_plan.degraded_flags),
+            'priority_level': self._resolve_priority(plan_result, monitor_context),
+            'priority_reason': self._resolve_priority_reason(monitor_context),
+            'interrupts_background_jobs': self._should_interrupt_background_jobs(monitor_context),
         })
 
         log.info(f"   ✅ 规划完成")
@@ -185,6 +190,33 @@ class MasterOrchestrator:
             ],
             'timestamp': datetime.now().isoformat()
         })
+
+    def _resolve_priority(self, plan_result: AgentResult, monitor_context: Optional[Dict[str, Any]]) -> str:
+        monitor_context = monitor_context or {}
+        balance_bnb = float(monitor_context.get('balance_bnb', 0) or 0)
+        is_new_contract = bool(monitor_context.get('is_new_contract', False))
+
+        if is_new_contract and balance_bnb >= 100:
+            return 'TOP_PRIORITY'
+
+        execution_plan = plan_result.metadata.get('execution_plan')
+        if execution_plan and getattr(execution_plan, 'priority_level', None):
+            return execution_plan.priority_level
+        return 'NORMAL'
+
+    def _resolve_priority_reason(self, monitor_context: Optional[Dict[str, Any]]) -> str:
+        monitor_context = monitor_context or {}
+        balance_bnb = float(monitor_context.get('balance_bnb', 0) or 0)
+        is_new_contract = bool(monitor_context.get('is_new_contract', False))
+        if is_new_contract and balance_bnb >= 100:
+            return f'monitor_detected_new_contract_with_balance_{balance_bnb:.4f}_bnb'
+        return monitor_context.get('reason', '')
+
+    def _should_interrupt_background_jobs(self, monitor_context: Optional[Dict[str, Any]]) -> bool:
+        monitor_context = monitor_context or {}
+        balance_bnb = float(monitor_context.get('balance_bnb', 0) or 0)
+        is_new_contract = bool(monitor_context.get('is_new_contract', False))
+        return bool(is_new_contract and balance_bnb >= 100)
 
     def get_statistics(self) -> Dict[str, Any]:
         if not self.execution_history:

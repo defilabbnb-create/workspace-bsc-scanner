@@ -64,6 +64,9 @@ class SynthesisAgent(AnalysisAgent):
         
         capability_coverage = context.get('capability_coverage', {})
         degraded_flags = context.get('degraded_flags', [])
+        priority_level = context.get('priority_level', 'NORMAL')
+        priority_reason = context.get('priority_reason', '')
+        interrupts_background_jobs = context.get('interrupts_background_jobs', False)
 
         # 5. 生成最终报告
         severity_breakdown = self._get_severity_breakdown(sorted_findings)
@@ -81,6 +84,13 @@ class SynthesisAgent(AnalysisAgent):
             'recommendations': self._generate_recommendations(sorted_findings),
             'capability_coverage': capability_coverage,
             'degraded_flags': degraded_flags,
+            'priority_level': priority_level,
+            'priority_reason': priority_reason,
+            'interrupts_background_jobs': interrupts_background_jobs,
+            'validated_in_anvil': self._bool_from_agent_metadata(agent_results, 'validated_in_anvil'),
+            'local_repro_ready': self._bool_from_agent_metadata(agent_results, 'local_repro_ready'),
+            'manual_security_review_required': self._bool_from_agent_metadata(agent_results, 'manual_security_review_required'),
+            'foundry_test_generated': self._bool_from_agent_metadata(agent_results, 'foundry_test_generated'),
         }
         
         log.info(f"[{self.name}] 综合完成")
@@ -206,6 +216,9 @@ class SynthesisAgent(AnalysisAgent):
         
         return breakdown
     
+    def _bool_from_agent_metadata(self, agent_results: List[AgentResult], key: str) -> bool:
+        return any(bool(result.metadata.get(key)) for result in agent_results)
+
     def _get_agent_summary(self, agent_results: List[AgentResult]) -> Dict[str, Any]:
         """
         获取智能体执行摘要
