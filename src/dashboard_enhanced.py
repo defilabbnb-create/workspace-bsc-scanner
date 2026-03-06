@@ -125,8 +125,6 @@ with st.sidebar:
     page = st.radio("导航", PAGE_OPTIONS, label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"🕐 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    if st.button("刷新当前页面", width="stretch"):
-        st.rerun()
 
 
 def section(title: str, desc: str = "") -> None:
@@ -183,6 +181,24 @@ def render_contract_meta(item: dict) -> None:
 
 
 def render_pipeline_diagram() -> None:
+    # Get real counts from database
+    obs_stats = db.get_observed_contracts_stats()
+    lifecycle = db.get_lifecycle_stats()
+    scan_stats = db.get_stats()
+
+    total_observed = obs_stats.get("total", 0)
+    pending_source = lifecycle.get("pending_source", 0)
+    source_ready = lifecycle.get("source_ready", 0)
+    scanned = obs_stats.get("scanned", 0)
+    high_risk = scan_stats.get("high_risk", 0)
+
+    # Calculate flow values (use max(1, ...) to avoid zero-width links)
+    flow_discovered = max(1, total_observed)
+    flow_to_pending = max(1, pending_source)
+    flow_to_ready = max(1, source_ready)
+    flow_analyzed = max(1, scanned)
+    flow_high_risk = max(1, high_risk)
+
     labels = [
         "新合约发现",
         "全量入库",
@@ -213,7 +229,15 @@ def render_pipeline_diagram() -> None:
             link=dict(
                 source=[0, 1, 1, 2, 3, 4, 5],
                 target=[1, 2, 3, 4, 4, 5, 6],
-                value=[10, 6, 4, 6, 4, 10, 10],
+                value=[
+                    flow_discovered,
+                    flow_to_pending,
+                    flow_to_ready,
+                    flow_to_pending,
+                    flow_to_ready,
+                    flow_analyzed,
+                    flow_high_risk,
+                ],
                 color=[
                     "rgba(37,99,235,.35)",
                     "rgba(245,158,11,.35)",
@@ -233,7 +257,7 @@ def render_pipeline_diagram() -> None:
         margin=dict(l=10, r=10, t=10, b=10),
         height=300,
     )
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, use_container_width=True)
 
 
 
@@ -287,16 +311,34 @@ if page == "🏠 仪表盘":
             )]
         )
         fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=300, margin=dict(l=0, r=0, t=10, b=0))
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     section("高危合约排行榜", "优先关注已经输出高风险结果的地址。")
     leaderboard = db.get_leaderboard(limit=10)
     if leaderboard:
         df = pd.DataFrame(leaderboard)
         df["地址"] = df["address"].apply(lambda x: f"{x[:8]}...{x[-6:]}")
-        st.dataframe(df[["地址", "risk_score", "risk_level", "total_findings", "scan_time"]], width="stretch", hide_index=True)
+        df["合约名"] = df.get("contract_name", pd.Series([""] * len(df)))
+        st.dataframe(df[["地址", "合约名", "risk_score", "risk_level", "total_findings", "scan_time"]], use_container_width=True, hide_index=True)
     else:
         st.info("暂无扫描数据")
+
+    section("最近扫描", "显示最新扫描记录及能力覆盖情况。")
+    recent_scans = db.get_recent_scans(limit=5)
+    if recent_scans:
+        for scan in recent_scans:
+            contract_name = scan.get("name", "Unknown")
+            addr_short = scan["address"][:10] + "..."
+            with st.expander(f"{addr_short} | {contract_name} | 风险: {scan.get('risk_score', 0)}"):
+                st.caption(f"扫描时间: {scan.get('scanned_at', 'N/A')}")
+                full_report = db.get_scan_by_address(scan["address"])
+                if full_report:
+                    report_data = json.loads(full_report.get("report_json", "{}"))
+                    capability_coverage = report_data.get("capability_coverage", {})
+                    if capability_coverage:
+                        st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+    else:
+        st.info("暂无扫描记录")
 
 elif page == "📡 实时采集":
     hero("实时采集", "聚焦新合约进入系统后的状态、优先级、源码生命周期与当前排队情况。")
@@ -519,7 +561,7 @@ elif page == "📊 扫描历史":
     else:
         leaderboard = db.get_leaderboard(limit=20)
         if leaderboard:
-            st.dataframe(pd.DataFrame(leaderboard), width="stretch", hide_index=True)
+            st.dataframe(pd.DataFrame(leaderboard), use_container_width=True, hide_index=True)
         else:
             st.info("暂无扫描历史")
 

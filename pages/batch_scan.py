@@ -74,17 +74,22 @@ class ProgressTracker:
 
 def render_batch_scan_page():
     """批量扫描页面"""
-    
+
     st.title("🚀 批量扫描")
-    
+
     # 检查是否有待扫描地址
     if 'scan_addresses' not in st.session_state or not st.session_state['scan_addresses']:
         st.warning("⚠️ 没有待扫描的地址")
         if st.button("返回导入页面"):
             st.switch_page("pages/batch_import.py")
         return
-    
-    addresses = st.session_state['scan_addresses']
+
+    addresses = st.session_state.get('scan_addresses', [])
+    if not addresses:
+        st.warning("⚠️ 地址列表为空")
+        if st.button("返回导入页面"):
+            st.switch_page("pages/batch_import.py")
+        return
     
     # 初始化进度追踪器
     if 'batch_tracker' not in st.session_state:
@@ -156,34 +161,34 @@ def render_batch_scan_page():
     
     with col1:
         if not st.session_state['scan_started']:
-            if st.button("▶️ 开始扫描", type="primary", width="stretch"):
+            if st.button("▶️ 开始扫描", type="primary", use_container_width=True):
                 st.session_state['scan_started'] = True
                 st.rerun()
         else:
             if st.session_state['scan_paused']:
-                if st.button("▶️ 继续", type="primary", width="stretch"):
+                if st.button("▶️ 继续", type="primary", use_container_width=True):
                     st.session_state['scan_paused'] = False
                     st.rerun()
             else:
-                if st.button("⏸️ 暂停", width="stretch"):
+                if st.button("⏸️ 暂停", use_container_width=True):
                     st.session_state['scan_paused'] = True
                     st.rerun()
-    
+
     with col2:
-        if st.button("❌ 取消", width="stretch"):
+        if st.button("❌ 取消", use_container_width=True):
             st.session_state['scan_cancelled'] = True
             st.warning("⚠️ 扫描已取消")
-    
+
     with col3:
-        if st.button("🔄 重新开始", width="stretch"):
+        if st.button("🔄 重新开始", use_container_width=True):
             st.session_state['batch_tracker'] = ProgressTracker(len(addresses))
             st.session_state['scan_started'] = False
             st.session_state['scan_paused'] = False
             st.session_state['scan_cancelled'] = False
             st.rerun()
-    
+
     with col4:
-        if st.button("📊 查看结果", width="stretch"):
+        if st.button("📊 查看结果", use_container_width=True):
             st.session_state['view_results'] = True
     
     # 实时结果流
