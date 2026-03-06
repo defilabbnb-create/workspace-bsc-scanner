@@ -340,16 +340,27 @@ if page == "🏠 仪表盘":
     recent_scans = db.get_recent_scans(limit=5)
     if recent_scans:
         for scan in recent_scans:
-            contract_name = scan.get("name", "Unknown")
+            observed_item = db.get_observed_contract(scan["address"])
+            observed_meta = (observed_item or {}).get("metadata", {}) or {}
+            latest_scan = observed_meta.get("latest_scan") or {}
+            contract_name = latest_scan.get("contract_name") or observed_meta.get("contract_name") or scan.get("name", "Unknown")
             addr_short = scan["address"][:10] + "..."
             with st.expander(f"{addr_short} | {contract_name} | 风险: {scan.get('risk_score', 0)}"):
                 st.caption(f"扫描时间: {scan.get('scanned_at', 'N/A')}")
+                if observed_item:
+                    st.caption(
+                        f"observed_contracts: {observed_item.get('scan_status', '-')} | "
+                        f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
+                        f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
+                    )
                 full_report = db.get_scan_by_address(scan["address"])
                 if full_report:
                     report_data = json.loads(full_report.get("report_json", "{}"))
-                    capability_coverage = report_data.get("capability_coverage", {})
+                    capability_coverage = latest_scan.get("capability_coverage") or report_data.get("capability_coverage", {})
                     if capability_coverage:
                         st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                    if latest_scan.get("priority_reason"):
+                        st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
     else:
         st.info("暂无扫描记录")
 
@@ -589,19 +600,24 @@ elif page == "📊 扫描历史":
     search_address = st.text_input("搜索地址", placeholder="0x...")
     if search_address:
         history = db.get_scan_history(search_address.lower())
-        observed = db.get_recent_observed_by_status("scanned", limit=200)
-        observed_map = {item["address"]: item for item in observed}
+        observed_item = db.get_observed_contract(search_address.lower())
+        latest_scan = (observed_item or {}).get("metadata", {}).get("latest_scan", {})
+        observed_meta = (observed_item or {}).get("metadata", {}) or {}
         if history:
             for record in history:
-                observed_item = observed_map.get(record["address"])
-                latest_scan = (observed_item or {}).get("metadata", {}).get("latest_scan", {})
                 with st.expander(f"扫描 #{record['id']} | {record['scan_time']}"):
                     h1, h2, h3 = st.columns(3)
                     h1.metric("风险分", record["risk_score"])
                     h2.metric("风险等级", record["risk_level"])
                     h3.metric("漏洞数", record["total_findings"])
-                    if latest_scan:
-                        st.caption(f"observed_contracts 已同步 | priority={latest_scan.get('priority_level', 'NORMAL')}")
+                    if observed_item:
+                        st.caption(
+                            f"observed_contracts 已同步 | status={observed_item.get('scan_status', '-')} | "
+                            f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
+                            f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
+                        )
+                        if latest_scan.get("priority_reason"):
+                            st.caption(f"priority_reason={latest_scan.get('priority_reason')}")
         else:
             st.info("未找到扫描记录")
     else:

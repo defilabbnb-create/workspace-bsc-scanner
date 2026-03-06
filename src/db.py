@@ -262,6 +262,27 @@ class Database:
                 ),
             )
 
+    def get_observed_contract(self, address: str) -> dict | None:
+        """获取单个观测合约及其元数据。"""
+        with self._conn() as conn:
+            row = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          source_code_saved, bytecode_saved, source_type, scan_status,
+                          observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE address = ?
+                   LIMIT 1""",
+                (address,),
+            ).fetchone()
+            if not row:
+                return None
+            item = dict(row)
+            try:
+                item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+            except Exception:
+                item["metadata"] = {}
+            return item
+
     def get_recent_observed_contracts(self, limit: int = 20) -> list[dict]:
         """获取最近监听到的新合约"""
         with self._conn() as conn:
