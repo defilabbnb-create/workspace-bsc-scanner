@@ -36,6 +36,9 @@ class PlanningAgent(AnalysisAgent):
             enable_cache=False
         )
         self.classifier = DAppClassifier()
+        # 热路径缓存：避免重复链上调用
+        self._contract_info_cache: Dict[str, Dict] = {}
+        self._classification_cache: Dict[str, Dict] = {}
     
     async def analyze(self, context: Dict[str, Any]) -> AgentResult:
         """
@@ -52,11 +55,17 @@ class PlanningAgent(AnalysisAgent):
         enable_ai = context.get('enable_ai', True)
         enable_poa = context.get('enable_poa', True)
         
-        # 1. 获取合约信息
-        network = Network(network_str)
-        chain = BscChain(network)
+        # 1. 获取合约信息（带缓存）
+        cache_key = f"{network_str}:{address}"
         
-        contract_info = chain.get_contract_info(address)
+        if cache_key in self._contract_info_cache:
+            contract_info = self._contract_info_cache[cache_key]
+            log.debug(f"[Planning] 使用缓存的合约信息: {address[:10]}...")
+        else:
+            network = Network(network_str)
+            chain = BscChain(network)
+            contract_info = chain.get_contract_info(address)
+            self._contract_info_cache[cache_key] = contract_info
         
         has_source = 'source' in contract_info
         has_bytecode = 'bytecode' in contract_info
@@ -71,12 +80,17 @@ class PlanningAgent(AnalysisAgent):
                 error="无法获取合约代码"
             )
         
-        # 2. 分类合约类型
+        # 2. 分类合约类型（带缓存）
         if has_bytecode:
-            classification = self.classifier.analyze_contract(
-                address,
-                contract_info['bytecode']
-            )
+            if cache_key in self._classification_cache:
+                classification = self._classification_cache[cache_key]
+                log.debug(f"[Planning] 使用缓存的分类结果: {address[:10]}...")
+            else:
+                classification = self.classifier.analyze_contract(
+                    address,
+                    contract_info['bytecode']
+                )
+                self._classification_cache[cache_key] = classification
             contract_type = classification['category']
         else:
             contract_type = 'unknown'
