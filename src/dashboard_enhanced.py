@@ -171,12 +171,25 @@ def render_contract_meta(item: dict) -> None:
         st.caption(f"priority: {meta.get('priority', 'NORMAL')}")
         st.caption(f"lifecycle: {meta.get('lifecycle_state', '-')}")
 
+    recheck_next = meta.get("source_recheck_next_due_at")
+    recheck_last = meta.get("source_recheck_last_checked_at")
+    recheck_attempts = meta.get("source_recheck_attempts")
+    if recheck_next or recheck_last or recheck_attempts is not None:
+        r1, r2, r3 = st.columns(3)
+        r1.caption(f"下次回查: {recheck_next or '-'}")
+        r2.caption(f"上次回查: {recheck_last or '-'}")
+        r3.caption(f"回查次数: {recheck_attempts if recheck_attempts is not None else 0}")
+
     latest_scan = meta.get("latest_scan") or {}
     if latest_scan:
         c1, c2, c3 = st.columns(3)
         c1.metric("最新风险分", latest_scan.get("risk_score", 0))
         c2.metric("最新等级", latest_scan.get("risk_level", "UNKNOWN"))
         c3.metric("漏洞数", latest_scan.get("total_findings", 0))
+        st.caption(
+            f"priority={latest_scan.get('priority_level', meta.get('priority', 'NORMAL'))} | "
+            f"updated={latest_scan.get('updated_at', '-') }"
+        )
 
 
 
@@ -366,8 +379,11 @@ elif page == "📡 实时采集":
             for item in pending_source_contracts:
                 with st.expander(f"{item['address'][:10]}... | pending-source"):
                     render_contract_meta(item)
-                    schedule = (item.get("metadata", {}) or {}).get("source_recheck_schedule", [])
-                    st.caption(f"回查计划: {', '.join(schedule) if schedule else 'none'}")
+                    meta = item.get("metadata", {}) or {}
+                    schedule = meta.get("source_recheck_schedule", [])
+                    st.caption(f"剩余回查计划: {', '.join(schedule) if schedule else 'none'}")
+                    st.caption(f"下次回查时间: {meta.get('source_recheck_next_due_at', '-')}")
+                    st.caption(f"上次回查时间: {meta.get('source_recheck_last_checked_at', '-')}")
         else:
             st.info("暂无 pending-source 合约")
     with col2:
@@ -414,7 +430,11 @@ elif page == "⏱️ 批次分析":
         section("源码回查关注", "辅助判断当前深扫瓶颈是否来自未开源合约。")
         if pending_source_contracts:
             for item in pending_source_contracts:
-                st.caption(f"• {item['address'][:10]}... | {(item.get('metadata', {}) or {}).get('priority', 'NORMAL')}")
+                meta = item.get("metadata", {}) or {}
+                st.caption(
+                    f"• {item['address'][:10]}... | {meta.get('priority', 'NORMAL')} | "
+                    f"next={meta.get('source_recheck_next_due_at', '-')} | attempts={meta.get('source_recheck_attempts', 0)}"
+                )
         else:
             st.caption("暂无 pending-source")
 
