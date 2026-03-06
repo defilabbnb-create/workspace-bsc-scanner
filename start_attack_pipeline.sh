@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# BSC Scanner - 攻击流水线启动脚本
+# BSC Scanner - 主控台启动脚本
 
 set -e
 
-echo "🚀 BSC Scanner - 攻击流水线"
+echo "🚀 BSC Scanner - 主控台启动器"
 echo "================================"
 
 # 颜色定义
@@ -72,8 +72,7 @@ init_foundry() {
 # 启动实时监控
 start_monitor() {
     echo -e "${GREEN}🔥 启动实时监控器...${NC}"
-    echo -e "${YELLOW}⚠️ 实时监控已迁移，请使用主监控系统${NC}"
-    python3 -c "print('Legacy monitor moved to legacy/src/offensive_monitor.py')"
+    ./venv/bin/python main.py monitor
 }
 
 # 启动 Dashboard
@@ -85,7 +84,7 @@ start_dashboard() {
 # 运行压力测试
 run_stress_test() {
     echo -e "${GREEN}🧪 运行压力测试...${NC}"
-    python3 tests/stress_test.py --scans 50 --workers 5
+    ./venv/bin/python tests/stress_test.py --scans 50 --workers 5
 }
 
 # 主菜单
@@ -93,7 +92,7 @@ show_menu() {
     echo ""
     echo "请选择操作:"
     echo "1) 启动实时监控 (推荐)"
-    echo "2) 启动攻击 Dashboard"
+    echo "2) 启动 Dashboard"
     echo "3) 运行压力测试"
     echo "4) 全部启动 (监控 + Dashboard)"
     echo "5) 退出"
