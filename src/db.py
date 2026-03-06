@@ -332,3 +332,57 @@ class Database:
                     item["metadata"] = {}
                 result.append(item)
             return result
+
+    def get_recent_observed_by_status(self, scan_status: str, limit: int = 50) -> list[dict]:
+        """按状态获取最近观测到的合约"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          source_code_saved, bytecode_saved, source_type, scan_status,
+                          observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE scan_status = ?
+                   ORDER BY observed_at DESC
+                   LIMIT ?""",
+                (scan_status, limit),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
+
+    def update_observed_contract_scan_result(self, address: str, scan_status: str, scan_result: dict | None = None) -> None:
+        """更新观测合约的扫描结果摘要"""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT metadata_json FROM observed_contracts WHERE address = ?",
+                (address,),
+            ).fetchone()
+            metadata = {}
+            if row:
+                try:
+                    metadata = json.loads(row["metadata_json"] or "{}")
+                except Exception:
+                    metadata = {}
+            if scan_result:
+                metadata["latest_scan"] = {
+                    "risk_score": scan_result.get("risk_score", 0),
+                    "risk_level": scan_result.get("risk_level", "UNKNOWN"),
+                    "total_findings": scan_result.get("total_findings", 0),
+                    "scan_id": scan_result.get("scan_id"),
+                    "capability_coverage": scan_result.get("capability_coverage", {}),
+                    "degraded_flags": scan_result.get("degraded_flags", []),
+                    "priority_level": scan_result.get("priority_level", "NORMAL"),
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            conn.execute(
+                """UPDATE observed_contracts
+                   SET scan_status = ?, metadata_json = ?
+                   WHERE address = ?""",
+                (scan_status, json.dumps(metadata, ensure_ascii=False), address),
+            )

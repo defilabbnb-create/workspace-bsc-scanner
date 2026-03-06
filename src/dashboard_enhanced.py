@@ -39,7 +39,7 @@ with st.sidebar:
     
     page = st.radio(
         "导航",
-        ["🏠 仪表盘", "📡 实时采集", "⏱️ 批次分析", "🔍 单个扫描", "📋 批量扫描", "📊 扫描历史", "📦 合约分类"],
+        ["🏠 仪表盘", "📡 实时采集", "⏱️ 批次分析", "🔍 单个扫描", "🗃️ 历史采集", "📋 批量扫描", "📊 扫描历史", "📦 合约分类"],
         label_visibility="collapsed"
     )
     
@@ -292,6 +292,7 @@ elif page == "🔍 单个扫描":
             with st.spinner("🔍 扫描中..."):
                 try:
                     result = scanner.scan(address, use_ai=use_ai, save=True)
+                    db.update_observed_contract_scan_result(address.strip().lower(), "scanned", result)
                     
                     st.success("✅ 扫描完成！")
                     
@@ -365,7 +366,83 @@ elif page == "🔍 单个扫描":
                     st.error(f"❌ 扫描失败: {e}")
 
 # ============================================================
-# 页面 3: 批量扫描
+# 页面 5: 历史采集
+# ============================================================
+elif page == "🗃️ 历史采集":
+    st.title("🗃️ 历史采集控制台")
+
+    st.subheader("📚 历史索引参数")
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        start_date = st.date_input("开始日期", value=datetime.now().date() - timedelta(days=7))
+    with col2:
+        end_date = st.date_input("结束日期", value=datetime.now().date())
+    with col3:
+        min_value = st.number_input("最小价值过滤(BNB)", min_value=0.0, value=0.0, step=0.1)
+
+    st.caption("当前默认策略：全量轻索引，默认不过滤新建合约；历史回填可按需设置过滤值。")
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        if st.button("📥 启动历史索引", type="primary", width="stretch"):
+            with st.spinner("正在执行历史索引..."):
+                try:
+                    import subprocess
+                    result = subprocess.run(
+                        [
+                            "./venv/bin/python", "src/historical_scanner.py",
+                            "--index",
+                            "--start-date", start_date.strftime("%Y-%m-%d"),
+                            "--end-date", end_date.strftime("%Y-%m-%d"),
+                            "--min-value", str(min_value),
+                        ],
+                        cwd="/Users/v188/workspace-bsc-scanner",
+                        capture_output=True,
+                        text=True,
+                        timeout=1800,
+                    )
+                    if result.returncode == 0:
+                        st.success("✅ 历史索引完成")
+                        st.text_area("索引输出", result.stdout, height=260)
+                    else:
+                        st.error("❌ 历史索引失败")
+                        st.text_area("错误输出", result.stderr or result.stdout, height=260)
+                except Exception as e:
+                    st.error(f"❌ 执行失败: {e}")
+
+    with col_b:
+        scan_limit = st.number_input("历史扫描数量", min_value=1, value=100, step=50)
+        if st.button("🧪 启动历史扫描", width="stretch"):
+            with st.spinner("正在执行历史扫描..."):
+                try:
+                    import subprocess
+                    result = subprocess.run(
+                        [
+                            "./venv/bin/python", "src/historical_scanner.py",
+                            "--scan",
+                            "--limit", str(scan_limit),
+                            "--min-value", str(min_value),
+                        ],
+                        cwd="/Users/v188/workspace-bsc-scanner",
+                        capture_output=True,
+                        text=True,
+                        timeout=1800,
+                    )
+                    if result.returncode == 0:
+                        st.success("✅ 历史扫描完成")
+                        st.text_area("扫描输出", result.stdout, height=260)
+                    else:
+                        st.error("❌ 历史扫描失败")
+                        st.text_area("错误输出", result.stderr or result.stdout, height=260)
+                except Exception as e:
+                    st.error(f"❌ 执行失败: {e}")
+
+    st.markdown("---")
+    st.info("💡 推荐执行顺序：先索引历史区间，再分批执行历史扫描，避免一次性打满 API 与本地分析资源。")
+
+# ============================================================
+# 页面 6: 批量扫描
 # ============================================================
 elif page == "📋 批量扫描":
     st.title("📋 批量合约扫描")
@@ -528,11 +605,15 @@ elif page == "📊 扫描历史":
     
     if search_address:
         history = db.get_scan_history(search_address.lower())
+        observed = db.get_recent_observed_by_status("scanned", limit=200)
+        observed_map = {item["address"]: item for item in observed}
         
         if history:
             st.success(f"找到 {len(history)} 条扫描记录")
             
             for record in history:
+                observed_item = observed_map.get(record["address"])
+                latest_scan = (observed_item or {}).get("metadata", {}).get("latest_scan", {})
                 with st.expander(f"扫描 #{record['id']} - {record['scan_time']}"):
                     col1, col2, col3 = st.columns(3)
                     
@@ -542,6 +623,8 @@ elif page == "📊 扫描历史":
                         st.metric("风险等级", record["risk_level"])
                     with col3:
                         st.metric("漏洞数", record["total_findings"])
+                    if latest_scan:
+                        st.caption(f"observed_contracts 同步状态: scanned | priority={latest_scan.get('priority_level', 'NORMAL')}")
         else:
             st.info("未找到扫描记录")
     else:
@@ -634,15 +717,27 @@ elif page == "📦 合约分类":
                     st.caption(f"余额: {balance:.6f} BNB")
                 
                 with col2:
-                    st.caption(f"区块: {contract['first_seen_block']}")
+                    st.caption(f"区块: {item['first_seen_block']}")
                     st.caption(f"状态: {status}")
-                    st.caption(f"发现时间: {contract['observed_at']}")
+                    st.caption(f"发现时间: {item['observed_at']}")
+
+                latest_scan = meta.get("latest_scan") or {}
+                if latest_scan:
+                    st.markdown("---")
+                    m1, m2, m3 = st.columns(3)
+                    with m1:
+                        st.metric("最新风险分", latest_scan.get("risk_score", 0))
+                    with m2:
+                        st.metric("最新等级", latest_scan.get("risk_level", "UNKNOWN"))
+                    with m3:
+                        st.metric("漏洞数", latest_scan.get("total_findings", 0))
                 
                 if status == 'collected':
                     if st.button(f"立即扫描", key=f"scan_{addr}"):
                         with st.spinner("扫描中..."):
                             try:
                                 result = scanner.scan(addr, use_ai=(cat == 'dapp'), save=True)
+                                db.update_observed_contract_scan_result(addr, "scanned", result)
                                 st.success(f"✅ 扫描完成！风险分: {result['risk_score']}")
                             except Exception as e:
                                 st.error(f"❌ 扫描失败: {e}")
