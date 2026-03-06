@@ -53,6 +53,21 @@ class Database:
                     note TEXT,
                     created_at TEXT DEFAULT (datetime('now'))
                 );
+
+                CREATE TABLE IF NOT EXISTS observed_contracts (
+                    address TEXT PRIMARY KEY,
+                    first_seen_block INTEGER,
+                    balance_wei TEXT,
+                    is_opensource INTEGER DEFAULT 0,
+                    source_code_saved INTEGER DEFAULT 0,
+                    bytecode_saved INTEGER DEFAULT 0,
+                    source_type TEXT DEFAULT 'unknown',
+                    scan_status TEXT DEFAULT 'queued',
+                    metadata_json TEXT,
+                    observed_at TEXT DEFAULT (datetime('now'))
+                );
+                CREATE INDEX IF NOT EXISTS idx_observed_contracts_block ON observed_contracts(first_seen_block DESC);
+                CREATE INDEX IF NOT EXISTS idx_observed_contracts_status ON observed_contracts(scan_status, observed_at DESC);
             """)
     
     def _conn(self):
@@ -195,3 +210,125 @@ class Database:
                 (limit,)
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def save_observed_contract(
+        self,
+        address: str,
+        first_seen_block: int,
+        balance_wei: int,
+        is_opensource: bool,
+        source_code_saved: bool,
+        bytecode_saved: bool,
+        source_type: str,
+        scan_status: str = "queued",
+        metadata: dict | None = None,
+    ) -> None:
+        """保存监听到的新合约原始记录"""
+        with self._conn() as conn:
+            conn.execute(
+                """INSERT INTO observed_contracts
+                   (address, first_seen_block, balance_wei, is_opensource,
+                    source_code_saved, bytecode_saved, source_type, scan_status, metadata_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(address) DO UPDATE SET
+                     first_seen_block=excluded.first_seen_block,
+                     balance_wei=excluded.balance_wei,
+                     is_opensource=excluded.is_opensource,
+                     source_code_saved=excluded.source_code_saved,
+                     bytecode_saved=excluded.bytecode_saved,
+                     source_type=excluded.source_type,
+                     scan_status=excluded.scan_status,
+                     metadata_json=excluded.metadata_json
+                """,
+                (
+                    address,
+                    first_seen_block,
+                    str(balance_wei),
+                    int(is_opensource),
+                    int(source_code_saved),
+                    int(bytecode_saved),
+                    source_type,
+                    scan_status,
+                    json.dumps(metadata or {}, ensure_ascii=False),
+                ),
+            )
+
+    def get_recent_observed_contracts(self, limit: int = 20) -> list[dict]:
+        """获取最近监听到的新合约"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          source_code_saved, bytecode_saved, source_type, scan_status,
+                          observed_at, metadata_json
+                   FROM observed_contracts
+                   ORDER BY observed_at DESC
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
+
+    def get_observed_contracts_stats(self) -> dict:
+        """获取监听合约统计"""
+        with self._conn() as conn:
+            total = conn.execute("SELECT COUNT(*) FROM observed_contracts").fetchone()[0]
+            collected = conn.execute(
+                "SELECT COUNT(*) FROM observed_contracts WHERE scan_status = 'collected'"
+            ).fetchone()[0]
+            scanned = conn.execute(
+                "SELECT COUNT(*) FROM observed_contracts WHERE scan_status = 'scanned'"
+            ).fetchone()[0]
+            opensource = conn.execute(
+                "SELECT COUNT(*) FROM observed_contracts WHERE is_opensource = 1"
+            ).fetchone()[0]
+            
+            # 按类别统计（从 metadata_json 提取）
+            category_rows = conn.execute("""
+                SELECT 
+                    json_extract(metadata_json, '$.broad_category') as category,
+                    COUNT(*) as count
+                FROM observed_contracts
+                WHERE json_extract(metadata_json, '$.broad_category') IS NOT NULL
+                GROUP BY category
+            """).fetchall()
+            
+            by_category = {row['category']: row['count'] for row in category_rows}
+            
+            return {
+                'total': total,
+                'collected': collected,
+                'scanned': scanned,
+                'pending': collected,
+                'opensource': opensource,
+                'closed_source': total - opensource,
+                'by_category': by_category,
+            }
+
+    def get_contracts_by_category(self, category: str, limit: int = 100) -> list[dict]:
+        """按类别获取合约"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          scan_status, observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.broad_category') = ?
+                   ORDER BY observed_at DESC
+                   LIMIT ?""",
+                (category, limit),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result

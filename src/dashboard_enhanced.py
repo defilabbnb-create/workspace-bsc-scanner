@@ -39,7 +39,7 @@ with st.sidebar:
     
     page = st.radio(
         "导航",
-        ["🏠 仪表盘", "🔍 单个扫描", "📋 批量扫描", "📊 扫描历史", "📈 统计分析"],
+        ["🏠 仪表盘", "📡 实时采集", "⏱️ 批次分析", "🔍 单个扫描", "📋 批量扫描", "📊 扫描历史", "📦 合约分类"],
         label_visibility="collapsed"
     )
     
@@ -145,7 +145,130 @@ if page == "🏠 仪表盘":
     st.info("时间趋势图开发中...")
 
 # ============================================================
-# 页面 2: 单个扫描
+# 页面 2: 实时采集
+# ============================================================
+elif page == "📡 实时采集":
+    st.title("📡 实时合约采集监控")
+    
+    # 获取统计
+    obs_stats = db.get_observed_contracts_stats()
+    
+    # 顶部指标
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("总发现", obs_stats['total'])
+    
+    with col2:
+        st.metric("待分析", obs_stats['pending'], 
+                 delta=f"{obs_stats['pending']/max(1, obs_stats['total'])*100:.1f}%")
+    
+    with col3:
+        st.metric("已扫描", obs_stats['scanned'])
+    
+    with col4:
+        st.metric("开源率", f"{obs_stats['opensource']/max(1, obs_stats['total'])*100:.1f}%")
+    
+    st.markdown("---")
+    
+    # 分类统计
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.subheader("📊 合约类别分布")
+        
+        by_cat = obs_stats.get('by_category', {})
+        if by_cat:
+            fig = go.Figure(data=[go.Pie(
+                labels=list(by_cat.keys()),
+                values=list(by_cat.values()),
+                marker=dict(colors=["#ff6600", "#00ccff", "#ffcc00"]),
+                hole=0.4
+            )])
+            
+            fig.update_layout(
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=350
+            )
+            
+            st.plotly_chart(fig, width="stretch")
+        else:
+            st.info("暂无分类数据")
+    
+    with col2:
+        st.subheader("🆕 最近发现的合约")
+        
+        recent = db.get_recent_observed_contracts(limit=10)
+        
+        if recent:
+            for item in recent:
+                addr = item['address']
+                meta = item.get('metadata', {})
+                cat = meta.get('broad_category', 'unknown')
+                subtype = meta.get('subtype', '')
+                opensource = "🟢 开源" if item['is_opensource'] else "🔴 未开源"
+                status = item['scan_status']
+                
+                with st.expander(f"{addr[:10]}... | {cat}/{subtype} | {opensource}"):
+                    st.caption(f"状态: {status}")
+                    st.caption(f"区块: {item['first_seen_block']}")
+                    st.caption(f"余额: {int(item['balance_wei']) / 10**18:.6f} BNB")
+                    st.caption(f"发现时间: {item['observed_at']}")
+        else:
+            st.info("暂无新合约")
+
+# ============================================================
+# 页面 3: 批次分析
+# ============================================================
+elif page == "⏱️ 批次分析":
+    st.title("⏱️ 小时批次分析")
+    
+    obs_stats = db.get_observed_contracts_stats()
+    
+    st.subheader("📋 待分析队列")
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric("待分析总数", obs_stats['pending'])
+    
+    with col2:
+        token_count = obs_stats.get('by_category', {}).get('token', 0)
+        st.metric("Token 类", token_count)
+    
+    with col3:
+        dapp_count = obs_stats.get('by_category', {}).get('dapp', 0)
+        st.metric("DApp 类", dapp_count)
+    
+    st.markdown("---")
+    
+    if st.button("🚀 立即触发批次分析", type="primary", use_container_width=True):
+        with st.spinner("正在分析..."):
+            try:
+                import subprocess
+                result = subprocess.run(
+                    ["./venv/bin/python", "scripts/hourly_contract_analyzer.py"],
+                    cwd="/Users/v188/workspace-bsc-scanner",
+                    capture_output=True,
+                    text=True,
+                    timeout=300
+                )
+                
+                if result.returncode == 0:
+                    st.success("✅ 批次分析完成！")
+                    st.text_area("输出日志", result.stdout, height=300)
+                else:
+                    st.error(f"❌ 分析失败: {result.stderr}")
+            except Exception as e:
+                st.error(f"❌ 执行失败: {e}")
+    
+    st.markdown("---")
+    st.info("💡 提示：批次分析会按 token / dapp / other 分类，分别采用不同深度的扫描策略")
+
+# ============================================================
+# 页面 4: 单个扫描
 # ============================================================
 elif page == "🔍 单个扫描":
     st.title("🔍 单个合约扫描")
@@ -432,18 +555,99 @@ elif page == "📊 扫描历史":
             st.dataframe(df, width="stretch")
 
 # ============================================================
-# 页面 5: 统计分析
+# 页面 7: 合约分类
 # ============================================================
-elif page == "📈 统计分析":
-    st.title("📈 统计分析")
+elif page == "📦 合约分类":
+    st.title("📦 合约分类浏览")
     
-    stats = db.get_stats()
+    obs_stats = db.get_observed_contracts_stats()
     
-    # 漏洞类型分布
-    st.subheader("🐛 漏洞类型分布")
+    # 筛选器
+    col1, col2, col3 = st.columns(3)
     
-    # 这里可以添加更详细的统计图表
-    st.info("详细统计分析开发中...")
+    with col1:
+        category_filter = st.selectbox(
+            "类别",
+            ["全部", "token", "dapp", "other"]
+        )
+    
+    with col2:
+        opensource_filter = st.selectbox(
+            "开源状态",
+            ["全部", "开源", "未开源"]
+        )
+    
+    with col3:
+        status_filter = st.selectbox(
+            "扫描状态",
+            ["全部", "collected", "scanned"]
+        )
+    
+    st.markdown("---")
+    
+    # 统计卡片
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric("Token 类", obs_stats.get('by_category', {}).get('token', 0))
+    
+    with col2:
+        st.metric("DApp 类", obs_stats.get('by_category', {}).get('dapp', 0))
+    
+    with col3:
+        st.metric("Other 类", obs_stats.get('by_category', {}).get('other', 0))
+    
+    st.markdown("---")
+    
+    # 获取合约列表
+    if category_filter != "全部":
+        contracts = db.get_contracts_by_category(category_filter, limit=100)
+    else:
+        contracts = db.get_recent_observed_contracts(limit=100)
+    
+    # 应用筛选
+    if opensource_filter != "全部":
+        is_open = (opensource_filter == "开源")
+        contracts = [c for c in contracts if c['is_opensource'] == is_open]
+    
+    if status_filter != "全部":
+        contracts = [c for c in contracts if c['scan_status'] == status_filter]
+    
+    st.subheader(f"📋 合约列表（共 {len(contracts)} 个）")
+    
+    if contracts:
+        for contract in contracts[:50]:
+            addr = contract['address']
+            meta = contract.get('metadata', {})
+            cat = meta.get('broad_category', 'unknown')
+            subtype = meta.get('subtype', '')
+            opensource = "🟢 开源" if contract['is_opensource'] else "🔴 未开源"
+            status = contract['scan_status']
+            balance = int(contract['balance_wei']) / 10**18
+            
+            with st.expander(f"{addr[:10]}... | {cat}/{subtype} | {opensource} | {status}"):
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    st.caption(f"地址: {addr}")
+                    st.caption(f"类别: {cat} / {subtype}")
+                    st.caption(f"余额: {balance:.6f} BNB")
+                
+                with col2:
+                    st.caption(f"区块: {contract['first_seen_block']}")
+                    st.caption(f"状态: {status}")
+                    st.caption(f"发现时间: {contract['observed_at']}")
+                
+                if status == 'collected':
+                    if st.button(f"立即扫描", key=f"scan_{addr}"):
+                        with st.spinner("扫描中..."):
+                            try:
+                                result = scanner.scan(addr, use_ai=(cat == 'dapp'), save=True)
+                                st.success(f"✅ 扫描完成！风险分: {result['risk_score']}")
+                            except Exception as e:
+                                st.error(f"❌ 扫描失败: {e}")
+    else:
+        st.info("暂无符合条件的合约")
 
 # 自动刷新
 time.sleep(0.1)
