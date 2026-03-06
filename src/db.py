@@ -116,6 +116,15 @@ class Database:
             ).fetchall()
             return [dict(r) for r in rows]
     
+    def get_scan_by_address(self, address: str) -> dict | None:
+        """获取某地址的最新扫描记录"""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM scans WHERE address = ? ORDER BY created_at DESC LIMIT 1",
+                (address,)
+            ).fetchone()
+            return dict(row) if row else None
+
     def get_scan_history(self, address: str) -> list[dict]:
         """获取某地址的扫描历史"""
         with self._conn() as conn:
