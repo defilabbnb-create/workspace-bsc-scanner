@@ -6,7 +6,7 @@ import signal
 import os
 import requests
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from web3 import Web3
 from websockets import connect
@@ -60,9 +60,129 @@ class EnhancedContractMonitor:
             "errors": 0,
         }
         
-        # 活跃度追踪
-        self._activity_tracker = {}  # {address: tx_count}
         self._pending_contracts = set()
+        self._recheck_task = None
+        self._recheck_interval_seconds = 60
+
+    @staticmethod
+    def _build_source_recheck_schedule() -> list[str]:
+        return ['T+10m', 'T+30m', 'T+1h', 'T+3h', 'T+6h', 'T+12h', 'T+24h']
+
+    @staticmethod
+    def _schedule_token_to_seconds(token: str) -> int:
+        if not token.startswith('T+'):
+            return 0
+        value = token[2:]
+        if value.endswith('m'):
+            return int(value[:-1]) * 60
+        if value.endswith('h'):
+            return int(value[:-1]) * 3600
+        return 0
+
+    def _next_due_at_from_token(self, token: str) -> str:
+        return (datetime.now(timezone.utc) + timedelta(seconds=self._schedule_token_to_seconds(token))).isoformat()
+
+    def _extract_next_recheck(self, metadata: dict) -> tuple[str | None, list[str]]:
+        schedule = list(metadata.get('source_recheck_schedule') or [])
+        if not schedule:
+            return None, []
+        next_token = schedule.pop(0)
+        return next_token, schedule
+
+    async def _run_source_recheck_loop(self):
+        while self._running:
+            try:
+                await self._process_due_source_rechecks(limit=20)
+            except Exception as e:
+                log.warning(f"源码回查循环异常: {e}")
+            await asyncio.sleep(self._recheck_interval_seconds)
+
+    async def _process_due_source_rechecks(self, limit: int = 20):
+        due_contracts = self.db.get_due_source_rechecks(limit=limit)
+        if due_contracts:
+            log.info(f"🔄 本轮待源码回查: {len(due_contracts)} 个")
+        for item in due_contracts:
+            await self._recheck_pending_source_contract(item)
+
+    async def _recheck_pending_source_contract(self, item: dict):
+        address = item['address']
+        metadata = item.get('metadata') or {}
+        source_info = await self._check_opensource_status(address)
+        attempts = int(metadata.get('source_recheck_attempts', 0)) + 1
+
+        if source_info.get('is_opensource'):
+            self._save_source_code(address, source_info['source_code'])
+            updated_metadata = {
+                **metadata,
+                'contract_name': source_info.get('contract_name', metadata.get('contract_name', '')),
+                'compiler': source_info.get('compiler', metadata.get('compiler', '')),
+                'lifecycle_state': 'source-ready',
+                'source_recheck_pending': False,
+                'source_recheck_attempts': attempts,
+                'source_recheck_next_due_at': None,
+                'source_recheck_last_checked_at': datetime.now(timezone.utc).isoformat(),
+            }
+            self.db.update_observed_contract_source_state(
+                address,
+                is_opensource=True,
+                source_code_saved=True,
+                bytecode_saved=bool(item.get('bytecode_saved')),
+                source_type='source',
+                scan_status='collected',
+                metadata_patch=updated_metadata,
+            )
+            log.info(f"✅ 源码回查命中: {address[:16]}...")
+            await self._scan_priority_contract(address, updated_metadata)
+            return
+
+        next_token, remaining_schedule = self._extract_next_recheck(metadata)
+        metadata_patch = {
+            **metadata,
+            'lifecycle_state': 'pending-source',
+            'source_recheck_pending': bool(next_token),
+            'source_recheck_attempts': attempts,
+            'source_recheck_schedule': remaining_schedule,
+            'source_recheck_last_checked_at': datetime.now(timezone.utc).isoformat(),
+            'source_recheck_next_due_at': self._next_due_at_from_token(next_token) if next_token else None,
+        }
+        self.db.update_observed_contract_source_state(
+            address,
+            is_opensource=False,
+            source_code_saved=False,
+            bytecode_saved=bool(item.get('bytecode_saved')),
+            source_type='bytecode',
+            scan_status=item.get('scan_status') or 'collected',
+            metadata_patch=metadata_patch,
+        )
+        log.info(f"⏳ 源码仍未开放: {address[:16]}... attempts={attempts} next={next_token or 'done'}")
+
+    async def _scan_priority_contract(self, address: str, metadata: dict):
+        monitor_context = dict(metadata.get('monitor_context') or {})
+        priority = metadata.get('priority', 'NORMAL')
+        monitor_context.update({
+            'priority': priority,
+            'reason': metadata.get('priority_reason', ''),
+            'interrupt_background_jobs': priority == 'TOP_PRIORITY',
+            'is_new_contract': monitor_context.get('is_new_contract', True),
+            'balance_wei': monitor_context.get('balance_wei') or '0',
+        })
+        use_ai = metadata.get('broad_category') == 'dapp' or priority == 'TOP_PRIORITY'
+        try:
+            report = await asyncio.to_thread(
+                self.scanner.scan,
+                address,
+                use_ai,
+                True,
+                False,
+                None,
+                monitor_context,
+            )
+            self.db.update_observed_contract_scan_result(address, 'scanned', report)
+            self._stats['scanned'] += 1
+            log.info(f"✅ 优先扫描完成: {address[:16]}... risk={report.get('risk_score', 0)}")
+        except Exception as e:
+            log.error(f"优先扫描失败 {address[:10]}...: {e}")
+            self._stats['errors'] += 1
     
     async def _subscribe_new_heads(self, ws_url: str):
         """订阅新区块"""
@@ -308,15 +428,39 @@ class EnhancedContractMonitor:
             priority = 'TOP_PRIORITY' if balance_wei >= 100 * 10**18 else 'NORMAL'
             priority_reason = 'high_balance_new_contract' if priority == 'TOP_PRIORITY' else 'new_contract_default'
             lifecycle_state = 'source-ready' if is_opensource else 'pending-source'
-            source_recheck_schedule = [] if is_opensource else [
-                'T+10m', 'T+30m', 'T+1h', 'T+3h', 'T+6h', 'T+12h', 'T+24h'
-            ]
+            source_recheck_schedule = [] if is_opensource else self._build_source_recheck_schedule()
+            next_recheck_token, remaining_schedule = self._extract_next_recheck({
+                'source_recheck_schedule': source_recheck_schedule,
+            })
 
             log.info(
                 f"  📍 {address[:16]}... - {broad_category}/{subtype} | "
                 f"{'开源' if is_opensource else '未开源'} | balance={balance_wei / 10**18:.6f} BNB | "
                 f"priority={priority}"
             )
+
+            observed_metadata = {
+                'contract_name': source_info.get('contract_name', ''),
+                'compiler': source_info.get('compiler', ''),
+                'detected_by': 'new_heads',
+                'broad_category': broad_category,
+                'subtype': subtype,
+                'function_count': classification.get('function_count', 0),
+                'lifecycle_state': lifecycle_state,
+                'source_recheck_schedule': remaining_schedule,
+                'source_recheck_pending': not is_opensource,
+                'source_recheck_attempts': 0,
+                'source_recheck_last_checked_at': datetime.now(timezone.utc).isoformat(),
+                'source_recheck_next_due_at': self._next_due_at_from_token(next_recheck_token) if next_recheck_token else None,
+                'priority': priority,
+                'priority_reason': priority_reason,
+                'monitor_context': {
+                    'is_new_contract': True,
+                    'balance_wei': str(balance_wei),
+                    'priority': priority,
+                    'reason': priority_reason,
+                },
+            }
 
             self.db.save_observed_contract(
                 address=address,
@@ -327,26 +471,11 @@ class EnhancedContractMonitor:
                 bytecode_saved=bytecode_saved,
                 source_type='source' if is_opensource else 'bytecode',
                 scan_status='collected',
-                metadata={
-                    'contract_name': source_info.get('contract_name', ''),
-                    'compiler': source_info.get('compiler', ''),
-                    'detected_by': 'new_heads',
-                    'broad_category': broad_category,
-                    'subtype': subtype,
-                    'function_count': classification.get('function_count', 0),
-                    'lifecycle_state': lifecycle_state,
-                    'source_recheck_schedule': source_recheck_schedule,
-                    'source_recheck_pending': not is_opensource,
-                    'priority': priority,
-                    'priority_reason': priority_reason,
-                    'monitor_context': {
-                        'is_new_contract': True,
-                        'balance_wei': str(balance_wei),
-                        'priority': priority,
-                        'reason': priority_reason,
-                    },
-                },
+                metadata=observed_metadata,
             )
+
+            if is_opensource or priority == 'TOP_PRIORITY':
+                await self._scan_priority_contract(address, observed_metadata)
 
         except Exception as e:
             log.error(f"新合约处理失败 {address[:10]}...: {e}")
@@ -369,6 +498,9 @@ class EnhancedContractMonitor:
         ws_url = Config.BSC_WSS[0] if Config.BSC_WSS else None
         if ws_url:
             asyncio.create_task(self._subscribe_pending_txs(ws_url))
+
+        # 启动 pending-source 回查循环
+        self._recheck_task = asyncio.create_task(self._run_source_recheck_loop())
         
         # 主循环：监听新区块
         while self._running:
@@ -389,6 +521,8 @@ class EnhancedContractMonitor:
                 log.warning(f"WS 断开: {e}，3秒后重连...")
                 await asyncio.sleep(3)
         
+        if self._recheck_task:
+            self._recheck_task.cancel()
         self._executor.shutdown(wait=False)
         
         # 输出统计

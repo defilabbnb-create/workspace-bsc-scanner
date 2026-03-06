@@ -428,6 +428,79 @@ class Database:
                 result.append(item)
             return result
 
+    def get_due_source_rechecks(self, limit: int = 50) -> list[dict]:
+        """获取已到期的源码回查任务。"""
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          source_code_saved, bytecode_saved, source_type, scan_status,
+                          observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE is_opensource = 0
+                     AND json_extract(metadata_json, '$.lifecycle_state') = 'pending-source'
+                     AND COALESCE(json_extract(metadata_json, '$.source_recheck_pending'), 1) = 1
+                     AND COALESCE(json_extract(metadata_json, '$.source_recheck_next_due_at'), observed_at) <= ?
+                   ORDER BY COALESCE(json_extract(metadata_json, '$.source_recheck_next_due_at'), observed_at) ASC
+                   LIMIT ?""",
+                (now_iso, limit),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
+
+    def update_observed_contract_source_state(
+        self,
+        address: str,
+        *,
+        is_opensource: bool,
+        source_code_saved: bool,
+        bytecode_saved: bool,
+        source_type: str,
+        scan_status: str | None = None,
+        metadata_patch: dict | None = None,
+    ) -> None:
+        """更新源码生命周期状态与元数据。"""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT metadata_json, scan_status FROM observed_contracts WHERE address = ?",
+                (address,),
+            ).fetchone()
+            metadata = {}
+            current_status = scan_status or "collected"
+            if row:
+                current_status = scan_status or row["scan_status"]
+                try:
+                    metadata = json.loads(row["metadata_json"] or "{}")
+                except Exception:
+                    metadata = {}
+            metadata.update(metadata_patch or {})
+            conn.execute(
+                """UPDATE observed_contracts
+                   SET is_opensource = ?,
+                       source_code_saved = ?,
+                       bytecode_saved = ?,
+                       source_type = ?,
+                       scan_status = ?,
+                       metadata_json = ?
+                   WHERE address = ?""",
+                (
+                    int(is_opensource),
+                    int(source_code_saved),
+                    int(bytecode_saved),
+                    source_type,
+                    current_status,
+                    json.dumps(metadata, ensure_ascii=False),
+                    address,
+                ),
+            )
+
     def get_top_priority_contracts(self, limit: int = 20) -> list[dict]:
         """获取高优先级合约"""
         with self._conn() as conn:
