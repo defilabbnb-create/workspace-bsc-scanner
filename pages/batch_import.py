@@ -33,14 +33,14 @@ def render_batch_import_page():
         col1, col2 = st.columns([3, 1])
         
         with col1:
-            if st.button("📝 导入文本地址", type="primary", use_container_width=True):
+            if st.button("📝 导入文本地址", type="primary", width="stretch"):
                 addresses = [a.strip() for a in addresses_text.split('\n') if a.strip()]
                 st.session_state['batch_addresses'] = addresses
                 st.success(f"✅ 已导入 {len(addresses)} 个地址")
                 st.rerun()
 
         with col2:
-            if st.button("🗑️ 清空", use_container_width=True):
+            if st.button("🗑️ 清空", width="stretch"):
                 st.session_state['batch_addresses'] = []
                 st.rerun()
     
@@ -89,7 +89,7 @@ def render_batch_import_page():
                 st.success(f"✅ 已导入 {len(addresses)} 个地址")
                 
                 with st.expander("📊 数据预览"):
-                    st.dataframe(df.head(10), use_container_width=True)
+                    st.dataframe(df.head(10), width="stretch")
                 
                 st.rerun()
                 
@@ -120,7 +120,7 @@ def render_batch_import_page():
                 csv_data,
                 "batch_import_template.csv",
                 "text/csv",
-                use_container_width=True
+                width="stretch"
             )
         
         with col2:
@@ -134,7 +134,7 @@ def render_batch_import_page():
                 excel_data,
                 "batch_import_template.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True
+                width="stretch"
             )
     
     # 显示已导入地址
@@ -193,18 +193,18 @@ def render_batch_import_page():
         col1, col2, col3 = st.columns([2, 2, 1])
         
         with col1:
-            if st.button("🚀 开始批量扫描", type="primary", use_container_width=True, disabled=len(valid_addresses) == 0):
+            if st.button("🚀 开始批量扫描", type="primary", width="stretch", disabled=len(valid_addresses) == 0):
                 st.session_state['start_batch_scan'] = True
                 st.session_state['scan_addresses'] = valid_addresses
                 st.switch_page("pages/batch_scan.py")
 
         with col2:
-            if st.button("🔍 验证地址", use_container_width=True):
+            if st.button("🔍 验证地址", width="stretch"):
                 st.session_state['validate_addresses'] = True
                 st.rerun()
 
         with col3:
-            if st.button("🗑️ 清空", use_container_width=True):
+            if st.button("🗑️ 清空", width="stretch"):
                 st.session_state['batch_addresses'] = []
                 st.rerun()
 

@@ -257,7 +257,7 @@ def render_pipeline_diagram() -> None:
         margin=dict(l=10, r=10, t=10, b=10),
         height=300,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 
@@ -311,7 +311,7 @@ if page == "🏠 仪表盘":
             )]
         )
         fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=300, margin=dict(l=0, r=0, t=10, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     section("高危合约排行榜", "优先关注已经输出高风险结果的地址。")
     leaderboard = db.get_leaderboard(limit=10)
@@ -319,7 +319,7 @@ if page == "🏠 仪表盘":
         df = pd.DataFrame(leaderboard)
         df["地址"] = df["address"].apply(lambda x: f"{x[:8]}...{x[-6:]}")
         df["合约名"] = df.get("contract_name", pd.Series([""] * len(df)))
-        st.dataframe(df[["地址", "合约名", "risk_score", "risk_level", "total_findings", "scan_time"]], use_container_width=True, hide_index=True)
+        st.dataframe(df[["地址", "合约名", "risk_score", "risk_level", "total_findings", "scan_time"]], width="stretch", hide_index=True)
     else:
         st.info("暂无扫描数据")
 
@@ -561,7 +561,7 @@ elif page == "📊 扫描历史":
     else:
         leaderboard = db.get_leaderboard(limit=20)
         if leaderboard:
-            st.dataframe(pd.DataFrame(leaderboard), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(leaderboard), width="stretch", hide_index=True)
         else:
             st.info("暂无扫描历史")
 

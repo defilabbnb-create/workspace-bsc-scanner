@@ -161,26 +161,26 @@ def render_batch_scan_page():
     
     with col1:
         if not st.session_state['scan_started']:
-            if st.button("▶️ 开始扫描", type="primary", use_container_width=True):
+            if st.button("▶️ 开始扫描", type="primary", width="stretch"):
                 st.session_state['scan_started'] = True
                 st.rerun()
         else:
             if st.session_state['scan_paused']:
-                if st.button("▶️ 继续", type="primary", use_container_width=True):
+                if st.button("▶️ 继续", type="primary", width="stretch"):
                     st.session_state['scan_paused'] = False
                     st.rerun()
             else:
-                if st.button("⏸️ 暂停", use_container_width=True):
+                if st.button("⏸️ 暂停", width="stretch"):
                     st.session_state['scan_paused'] = True
                     st.rerun()
 
     with col2:
-        if st.button("❌ 取消", use_container_width=True):
+        if st.button("❌ 取消", width="stretch"):
             st.session_state['scan_cancelled'] = True
             st.warning("⚠️ 扫描已取消")
 
     with col3:
-        if st.button("🔄 重新开始", use_container_width=True):
+        if st.button("🔄 重新开始", width="stretch"):
             st.session_state['batch_tracker'] = ProgressTracker(len(addresses))
             st.session_state['scan_started'] = False
             st.session_state['scan_paused'] = False
@@ -188,7 +188,7 @@ def render_batch_scan_page():
             st.rerun()
 
     with col4:
-        if st.button("📊 查看结果", use_container_width=True):
+        if st.button("📊 查看结果", width="stretch"):
             st.session_state['view_results'] = True
     
     # 实时结果流
