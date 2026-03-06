@@ -46,7 +46,8 @@ class Scanner:
         use_ai: bool = True,
         save: bool = True,
         enable_poa: bool = False,
-        network: Optional[str] = None
+        network: Optional[str] = None,
+        monitor_context: Optional[dict] = None,
     ) -> dict:
         """
         扫描单个合约地址
@@ -73,7 +74,8 @@ class Scanner:
                     address=address,
                     network=target_network,
                     enable_ai=use_ai,
-                    enable_poa=enable_poa
+                    enable_poa=enable_poa,
+                    monitor_context=monitor_context,
                 )
             )
         except Exception as e:
@@ -99,6 +101,9 @@ class Scanner:
         report.setdefault("contract_name", report.get("name", report.get("contract_name", "")))
         report.setdefault("capability_coverage", {})
         report.setdefault("degraded_flags", [])
+        report.setdefault("priority_level", monitor_context.get("priority") if monitor_context else "NORMAL")
+        report.setdefault("priority_reason", monitor_context.get("reason") if monitor_context else "")
+        report.setdefault("interrupts_background_jobs", bool(monitor_context.get("interrupt_background_jobs")) if monitor_context else False)
 
         # 过滤已知误报
         if self._fp_rules and report.get("findings"):
@@ -117,6 +122,7 @@ class Scanner:
             try:
                 scan_id = self.db.save_scan(report)
                 report["scan_id"] = scan_id
+                self.db.update_observed_contract_scan_result(address, 'scanned', report)
                 log.info("  Saved scan #%d", scan_id)
             except Exception as e:
                 log.warning("  Failed to save scan: %s", e)
