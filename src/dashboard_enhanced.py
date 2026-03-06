@@ -372,6 +372,14 @@ elif page == "📡 实时采集":
     l2.metric("Source-Ready", lifecycle_stats.get("source_ready", 0))
     l3.metric("TOP_PRIORITY", lifecycle_stats.get("top_priority", 0))
 
+    ready_count = max(0, obs_stats.get("collected", 0) - lifecycle_stats.get("pending_source", 0))
+    scanned_count = obs_stats.get("scanned", 0)
+    conversion_rate = (scanned_count / max(1, ready_count) * 100) if ready_count else 0.0
+    cv1, cv2, cv3 = st.columns(3)
+    cv1.metric("Source-Ready 待深扫", ready_count)
+    cv2.metric("已完成扫描", scanned_count)
+    cv3.metric("Ready→Scanned 转化", f"{conversion_rate:.1f}%")
+
     col1, col2 = st.columns(2)
     with col1:
         section("回查队列", "未开源但已入库的合约，会进入源码回查生命周期。")
@@ -404,6 +412,23 @@ elif page == "📡 实时采集":
                 render_contract_meta(item)
     else:
         st.info("暂无新合约")
+
+    source_ready_items = [
+        item for item in recent
+        if ((item.get("metadata", {}) or {}).get("lifecycle_state") == "source-ready")
+    ]
+    section("Source-Ready → Scanned 转化观察", "帮助判断 source-ready 是否在及时进入深扫/回写。")
+    if source_ready_items:
+        for item in source_ready_items[:8]:
+            meta = item.get("metadata", {}) or {}
+            latest_scan = meta.get("latest_scan") or {}
+            state = "已扫描" if latest_scan else "待深扫"
+            st.caption(
+                f"• {item['address'][:10]}... | {meta.get('broad_category', 'unknown')} | "
+                f"{state} | priority={meta.get('priority', 'NORMAL')}"
+            )
+    else:
+        st.caption("最近记录中暂无 source-ready 项")
 
 elif page == "⏱️ 批次分析":
     hero("小时批次分析", "分类队列 + 一键触发批次分析；减少日志噪音，突出可执行操作。")
