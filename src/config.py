@@ -11,7 +11,7 @@ class Config:
     BSCSCAN_BASE = "https://api.bscscan.com/api"
     
     # 小鱼 API 中转站
-    XIAOYU_API_KEY = os.getenv("XIAOYU_API_KEY", "sk-JmkeP7vRjvJ1XlP7GRWb4zdKjGlZhLvWMNdoLtfaYijMX7uP")
+    XIAOYU_API_KEY = os.getenv("XIAOYU_API_KEY", "")
     XIAOYU_BASE = "https://zz.xiaoyuapi.com/api"
     
     # BSC RPC (按稳定性排序)
@@ -39,8 +39,8 @@ class Config:
     
     # LLM (本地 MLX - 使用 122B 模型)
     LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:1234/v1")
-    LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.5-122b-finetuned")
-    LLM_MAX_TOKENS = 4096
+    LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.5-122b-a10b-mlx-finetuned")
+    LLM_MAX_TOKENS = 32768  # 提升到 32K
     
     # 数据库
     DB_PATH = PROJECT_ROOT / "data" / "scanner.db"

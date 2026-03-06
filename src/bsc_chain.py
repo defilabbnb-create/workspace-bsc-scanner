@@ -97,33 +97,39 @@ class BscChain:
             return None
     
     def get_source_code(self, address: str) -> dict | None:
-        """尝试从小鱼 API 中转站获取源码"""
-        if not Config.XIAOYU_API_KEY:
-            return None
-        try:
-            params = {
-                "module": "contract",
-                "action": "getsourcecode",
-                "address": address,
-                "apikey": Config.XIAOYU_API_KEY,
-            }
-            r = requests.get(Config.XIAOYU_BASE, params=params, timeout=15)
-            data = r.json()
-            if data.get("status") == "1":
-                item = data["result"][0]
-                raw_source = item.get("SourceCode", "")
-                if raw_source:
-                    return {
-                        "address": address,
-                        "name": item.get("ContractName", ""),
-                        "source": self._parse_source(raw_source),
-                        "abi": item.get("ABI", ""),
-                        "compiler": item.get("CompilerVersion", ""),
-                        "proxy": item.get("Proxy", "0"),
-                        "implementation": item.get("Implementation", ""),
-                    }
-        except Exception as e:
-            log.debug("BscScan source fetch failed: %s", e)
+        """优先尝试 XIAOYU，中转不可用时回退 BscScan"""
+        providers = []
+        if Config.XIAOYU_API_KEY:
+            providers.append((Config.XIAOYU_BASE, Config.XIAOYU_API_KEY, "XIAOYU"))
+        if Config.BSCSCAN_API_KEY:
+            providers.append((Config.BSCSCAN_BASE, Config.BSCSCAN_API_KEY, "BSCSCAN"))
+
+        for base_url, api_key, provider in providers:
+            try:
+                params = {
+                    "module": "contract",
+                    "action": "getsourcecode",
+                    "address": address,
+                    "apikey": api_key,
+                }
+                r = requests.get(base_url, params=params, timeout=15)
+                data = r.json()
+                if data.get("status") == "1" and data.get("result"):
+                    item = data["result"][0]
+                    raw_source = item.get("SourceCode", "")
+                    if raw_source:
+                        return {
+                            "address": address,
+                            "name": item.get("ContractName", ""),
+                            "source": self._parse_source(raw_source),
+                            "abi": item.get("ABI", ""),
+                            "compiler": item.get("CompilerVersion", ""),
+                            "proxy": item.get("Proxy", "0"),
+                            "implementation": item.get("Implementation", ""),
+                            "source_provider": provider,
+                        }
+            except Exception as e:
+                log.debug("%s source fetch failed: %s", provider, e)
         return None
     
     @staticmethod
