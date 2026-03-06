@@ -534,6 +534,16 @@ class Database:
                 """SELECT COUNT(*) FROM observed_contracts
                    WHERE json_extract(metadata_json, '$.lifecycle_state') = 'source-ready'"""
             ).fetchone()[0]
+            source_ready_unscanned = conn.execute(
+                """SELECT COUNT(*) FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.lifecycle_state') = 'source-ready'
+                     AND scan_status != 'scanned'"""
+            ).fetchone()[0]
+            source_ready_scanned = conn.execute(
+                """SELECT COUNT(*) FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.lifecycle_state') = 'source-ready'
+                     AND scan_status = 'scanned'"""
+            ).fetchone()[0]
             top_priority = conn.execute(
                 """SELECT COUNT(*) FROM observed_contracts
                    WHERE json_extract(metadata_json, '$.priority') = 'TOP_PRIORITY'"""
@@ -541,5 +551,7 @@ class Database:
             return {
                 'pending_source': pending_source,
                 'source_ready': source_ready,
+                'source_ready_unscanned': source_ready_unscanned,
+                'source_ready_scanned': source_ready_scanned,
                 'top_priority': top_priority,
             }

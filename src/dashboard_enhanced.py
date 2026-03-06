@@ -372,9 +372,9 @@ elif page == "📡 实时采集":
     l2.metric("Source-Ready", lifecycle_stats.get("source_ready", 0))
     l3.metric("TOP_PRIORITY", lifecycle_stats.get("top_priority", 0))
 
-    ready_count = max(0, obs_stats.get("collected", 0) - lifecycle_stats.get("pending_source", 0))
-    scanned_count = obs_stats.get("scanned", 0)
-    conversion_rate = (scanned_count / max(1, ready_count) * 100) if ready_count else 0.0
+    ready_count = lifecycle_stats.get("source_ready_unscanned", 0)
+    scanned_count = lifecycle_stats.get("source_ready_scanned", 0)
+    conversion_rate = (scanned_count / max(1, lifecycle_stats.get("source_ready", 0)) * 100) if lifecycle_stats.get("source_ready", 0) else 0.0
     cv1, cv2, cv3 = st.columns(3)
     cv1.metric("Source-Ready 待深扫", ready_count)
     cv2.metric("已完成扫描", scanned_count)

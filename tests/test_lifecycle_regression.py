@@ -67,6 +67,9 @@ def test_source_state_update_and_scan_sync():
             "source_recheck_attempts": 2,
         },
     )
+    stats = db.get_lifecycle_stats()
+    assert stats["source_ready"] >= 1
+    assert stats["source_ready_unscanned"] >= 1
     db.update_observed_contract_scan_result(
         address,
         "scanned",
@@ -87,6 +90,8 @@ def test_source_state_update_and_scan_sync():
     assert meta["lifecycle_state"] == "source-ready"
     assert meta["latest_scan"]["risk_score"] == 88
     assert meta["priority"] == "TOP_PRIORITY"
+    stats = db.get_lifecycle_stats()
+    assert stats["source_ready_scanned"] >= 1
 
 
 if __name__ == "__main__":
