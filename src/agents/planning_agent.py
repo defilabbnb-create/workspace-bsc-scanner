@@ -1,0 +1,288 @@
+"""
+规划智能体 - 分析合约并制定执行计划
+"""
+import logging
+from typing import Dict, List, Any
+from dataclasses import dataclass
+
+from .base_agent import AnalysisAgent, AgentResult, AgentStatus, AgentPriority
+from ..bsc_chain_v2 import BscChain
+from ..dapp_classifier import DAppClassifier
+from ..networks import Network
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ExecutionPlan:
+    """执行计划"""
+    contract_address: str
+    contract_type: str
+    has_source: bool
+    agents: List[str]
+    parallel_groups: List[List[str]]
+    estimated_duration: float
+    priority_level: str
+
+
+class PlanningAgent(AnalysisAgent):
+    """规划智能体 - 分析合约类型并制定执行策略"""
+    
+    def __init__(self):
+        super().__init__(
+            name="PlanningAgent",
+            priority=AgentPriority.CRITICAL,
+            timeout=30,
+            enable_cache=False
+        )
+        self.classifier = DAppClassifier()
+    
+    async def analyze(self, context: Dict[str, Any]) -> AgentResult:
+        """
+        分析合约并生成执行计划
+        
+        Args:
+            context: 包含 address, network, enable_ai, enable_poa
+        
+        Returns:
+            AgentResult 包含执行计划
+        """
+        address = context['address']
+        network_str = context.get('network', 'bsc_mainnet')
+        enable_ai = context.get('enable_ai', True)
+        enable_poa = context.get('enable_poa', True)
+        
+        # 1. 获取合约信息
+        network = Network(network_str)
+        chain = BscChain(network)
+        
+        contract_info = chain.get_contract_info(address)
+        
+        has_source = 'source' in contract_info
+        has_bytecode = 'bytecode' in contract_info
+        
+        if not has_source and not has_bytecode:
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                findings=[],
+                metadata={},
+                duration=0,
+                error="无法获取合约代码"
+            )
+        
+        # 2. 分类合约类型
+        if has_bytecode:
+            classification = self.classifier.analyze_contract(
+                address,
+                contract_info['bytecode']
+            )
+            contract_type = classification['category']
+        else:
+            contract_type = 'unknown'
+        
+        # 3. 制定执行计划
+        plan = self._create_execution_plan(
+            address=address,
+            contract_type=contract_type,
+            has_source=has_source,
+            enable_ai=enable_ai,
+            enable_poa=enable_poa
+        )
+        
+        log.info(f"[Planning] 合约类型: {contract_type}")
+        log.info(f"[Planning] 源码: {'有' if has_source else '无'}")
+        log.info(f"[Planning] 智能体: {len(plan.agents)} 个")
+        log.info(f"[Planning] 并行批次: {len(plan.parallel_groups)} 批")
+        
+        return AgentResult(
+            agent_name=self.name,
+            status=AgentStatus.COMPLETED,
+            findings=[],
+            metadata={
+                'execution_plan': plan,
+                'contract_info': contract_info,
+                'contract_type': contract_type
+            },
+            duration=0
+        )
+    
+    def _create_execution_plan(
+        self,
+        address: str,
+        contract_type: str,
+        has_source: bool,
+        enable_ai: bool,
+        enable_poa: bool
+    ) -> ExecutionPlan:
+        """
+        创建执行计划
+        
+        Args:
+            address: 合约地址
+            contract_type: 合约类型
+            has_source: 是否有源码
+            enable_ai: 是否启用 AI
+            enable_poa: 是否生成 PoA
+        
+        Returns:
+            ExecutionPlan
+        """
+        # 基础智能体（必需）
+        agents = ['StaticAgent']
+        
+        # 字节码智能体（无源码时必需）
+        if not has_source:
+            agents.append('BytecodeAgent')
+        
+        # 有源码时仍以 StaticAgent 为主，后续再接入 SymbolicAgent
+        if has_source and 'StaticAgent' not in agents:
+            agents.append('StaticAgent')
+        
+        # AI 智能体（可选）
+        if enable_ai:
+            agents.append('AIAgent')
+        
+        # DApp 专项智能体（特定类型）
+        if contract_type in ['lending', 'dex', 'staking', 'bridge']:
+            agents.append('DAppAgent')
+        
+        # PoA 智能体（可选）
+        if enable_poa:
+            agents.append('PoAAgent')
+        
+        # 并行分组策略
+        parallel_groups = self._create_parallel_groups(
+            agents,
+            contract_type,
+            has_source
+        )
+        
+        # 估算耗时
+        estimated_duration = self._estimate_duration(
+            agents,
+            contract_type,
+            has_source
+        )
+        
+        # 优先级
+        priority_level = self._determine_priority(contract_type)
+        
+        return ExecutionPlan(
+            contract_address=address,
+            contract_type=contract_type,
+            has_source=has_source,
+            agents=agents,
+            parallel_groups=parallel_groups,
+            estimated_duration=estimated_duration,
+            priority_level=priority_level
+        )
+    
+    def _create_parallel_groups(
+        self,
+        agents: List[str],
+        contract_type: str,
+        has_source: bool
+    ) -> List[List[str]]:
+        """
+        创建并行执行分组
+        
+        策略:
+        - 批次 1: 快速分析（Static, Bytecode）
+        - 批次 2: 深度分析（Symbolic, AI, DApp）
+        - 批次 3: 攻击验证（PoA）
+        """
+        groups = []
+        
+        # 批次 1: 快速分析
+        batch1 = []
+        if 'StaticAgent' in agents:
+            batch1.append('StaticAgent')
+        if 'BytecodeAgent' in agents:
+            batch1.append('BytecodeAgent')
+        if batch1:
+            groups.append(batch1)
+        
+        # 批次 2: 深度分析
+        batch2 = []
+        if 'AIAgent' in agents:
+            batch2.append('AIAgent')
+        if 'DAppAgent' in agents:
+            batch2.append('DAppAgent')
+        if batch2:
+            groups.append(batch2)
+        
+        # 批次 3: 攻击验证
+        if 'PoAAgent' in agents:
+            groups.append(['PoAAgent'])
+        
+        return groups
+    
+    def _estimate_duration(
+        self,
+        agents: List[str],
+        contract_type: str,
+        has_source: bool
+    ) -> float:
+        """
+        估算总耗时
+        
+        基于历史数据的经验值
+        """
+        duration_map = {
+            'StaticAgent': 5.0,
+            'BytecodeAgent': 10.0,
+            'SymbolicAgent': 30.0,
+            'AIAgent': 15.0,
+            'DAppAgent': 10.0,
+            'PoAAgent': 20.0
+        }
+        
+        # 并行执行，取每批次最大值
+        total = 0
+        for agent in agents:
+            total += duration_map.get(agent, 10.0)
+        
+        # 并行优化（假设 3 批次）
+        return total / 2.5
+    
+    def _determine_priority(self, contract_type: str) -> str:
+        """
+        确定优先级
+        
+        高风险类型优先处理
+        """
+        high_priority_types = ['lending', 'bridge', 'dex']
+        
+        if contract_type in high_priority_types:
+            return 'HIGH'
+        elif contract_type == 'staking':
+            return 'MEDIUM'
+        else:
+            return 'LOW'
+
+
+# 使用示例
+if __name__ == "__main__":
+    import asyncio
+    
+    async def main():
+        agent = PlanningAgent()
+        
+        context = {
+            'address': '0x10ED43C718714eb63d5aA57B78B54704E256024E',
+            'network': 'bsc_mainnet',
+            'enable_ai': True,
+            'enable_poa': False
+        }
+        
+        result = await agent.execute(context)
+        
+        if result.status == AgentStatus.COMPLETED:
+            plan: ExecutionPlan = result.metadata['execution_plan']
+            print(f"合约类型: {plan.contract_type}")
+            print(f"智能体: {plan.agents}")
+            print(f"并行分组: {plan.parallel_groups}")
+            print(f"预计耗时: {plan.estimated_duration:.1f}s")
+    
+    asyncio.run(main())
