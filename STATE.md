@@ -1,35 +1,32 @@
 # STATE.md
 
 ## 当前主线
-P0 主线：BSC Scanner 架构收敛到真实主路径：
-`scanner.py -> MasterOrchestrator -> agents/* -> synthesis -> db/dashboard`
+P0 主线：BSC Scanner 风险检测与批量扫描能力增强：
+`monitor/scanner -> MasterOrchestrator -> agents/* -> synthesis -> batch export`
 
 ## 当前状态
-- orchestrator capability / fallback matrix 已完成
-- report schema 收敛已完成并验证通过
-- 当前功能验证通过：`./venv/bin/python tests/test_integration.py` = `5/5 通过`
-
-## 本轮相关提交
-- `95221ac` refactor: converge scanner main path and web3 dashboard compatibility
-- `d47a38b` refactor: consolidate dashboard shared UI helpers
-- `9d05fce` fix: restore source provider fallback and remove default API key
-- `f4ef571` perf: add hot path cache to PlanningAgent (369x speedup)
-- `825697f` feat: add orchestrator capability fallback matrix
+- 已完成高优先级上下文透传：`master_orchestrator.py -> synthesis_agent.py`
+- 已完成 PoA 从攻击代码模板切换为本地安全复现 Foundry 模板
+- 已完成静态分析规则扩展：重入、闪电贷、价格操纵、低级调用等
+- 已完成 honeypot 检测增强：mint/timelock/high-tax/approval trap
+- 已完成批量扫描器重构：进度追踪、断点续传、实时导出、Markdown 汇总
+- 待验证：相关链路导入/语法/最小集成测试
 
 ## 当前 blocker
-- 无核心代码 blocker
-- 当前主要问题是仓库噪音很大，`git status` 含大量无关历史文件，必须精准提交
+- 仓库噪音极大，存在大量历史文件、日志、训练数据、报告，必须精准提交
+- Foundry/Anvil 本地验证链路是否完整可用，仍需环境级确认
 
 ## 下一步
-1. 精准提交本轮 dashboard 收敛相关文件
-2. 每轮自动执行 `project_self_check.py` + `project_focus_audit.py`
-3. 继续收敛 `dashboard.py / db.py` 的展示与统计字段
-4. 视需要再引入 `context-keeper / repo-hygiene / refactor-executor` skills
+1. 仅验证并提交本轮主线文件
+2. 运行最小测试/导入检查，确认无语法回归
+3. 生成精确进度清单（已完成/进行中/未完成）
+4. 提交后再决定是否继续做 Redis/Echidna/分布式扫描收尾
 
 ## 本轮只应关注文件
-- `src/scanner.py`
-- `src/db.py`
-- `src/dashboard_enhanced.py`
-- `src/agents/planning_agent.py`
 - `src/orchestrator/master_orchestrator.py`
 - `src/agents/synthesis_agent.py`
+- `src/agents/poa_agent.py`
+- `src/static_analyzer.py`
+- `src/honeypot.py`
+- `src/batch_scanner.py`
+- `src/ai_auditor.py`
