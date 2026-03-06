@@ -36,8 +36,8 @@ class BSCScanner:
     def init_monitor(self):
         """初始化监控器"""
         if not self.monitor:
-            from src.offensive_monitor import OffensiveMonitor
-            self.monitor = OffensiveMonitor()
+            from src.monitor import EnhancedContractMonitor
+            self.monitor = EnhancedContractMonitor(min_balance_bnb=0.0)
         return self.monitor
     
     def init_dashboard(self):
@@ -68,7 +68,7 @@ class BSCScanner:
         """启动实时监控"""
         import asyncio
         monitor = self.init_monitor()
-        asyncio.run(monitor.start())
+        asyncio.run(monitor.run())
     
     def start_dashboard(self, port: int = 8502):
         """启动 Dashboard"""
@@ -96,7 +96,7 @@ class BSCScanner:
 def main():
     """主函数"""
     parser = argparse.ArgumentParser(
-        description="BSC Scanner - 智能合约安全扫描与攻击系统"
+        description="BSC Scanner - 智能合约安全扫描与监控系统"
     )
     
     subparsers = parser.add_subparsers(dest="command", help="命令")
