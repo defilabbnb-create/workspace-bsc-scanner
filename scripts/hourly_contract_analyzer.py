@@ -2,6 +2,7 @@
 """小时批次合约分析器 - 按类别深度扫描"""
 
 import sys
+import json
 import logging
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -42,7 +43,15 @@ class HourlyContractAnalyzer:
                    ORDER BY observed_at DESC""",
                 (cutoff,)
             ).fetchall()
-            return [dict(r) for r in rows]
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
     
     def analyze_batch(self, limit: int = 100):
         """批量分析合约"""
@@ -59,7 +68,10 @@ class HourlyContractAnalyzer:
         
         for contract in contracts[:limit]:
             address = contract['address']
-            
+            metadata = contract.get('metadata') or {}
+            broad_category = metadata.get('broad_category')
+            subtype = metadata.get('subtype')
+
             # 读取字节码
             bytecode_path = ROOT / "data" / "bytecode" / f"{address}.bin"
             if not bytecode_path.exists():
@@ -68,10 +80,13 @@ class HourlyContractAnalyzer:
             
             bytecode = bytecode_path.read_text()
             
-            # 分类
-            result = self.classifier.analyze_contract(address, bytecode)
-            broad_category = result.get('broad_category', 'other')
-            subtype = result.get('subtype', 'unknown')
+            # 优先复用采集阶段分类，缺失时再重算
+            if not broad_category or broad_category == 'unknown':
+                result = self.classifier.analyze_contract(address, bytecode)
+                broad_category = result.get('broad_category', 'other')
+                subtype = result.get('subtype', 'unknown')
+            else:
+                subtype = subtype or 'unknown'
             
             by_category[broad_category].append({
                 'address': address,
@@ -92,8 +107,8 @@ class HourlyContractAnalyzer:
         # Token 类：轻扫
         for item in by_category['token']:
             try:
-                self.scanner.scan(item['address'], use_ai=False, save=True, enable_poa=False)
-                self._mark_scanned(item['address'], 'token', item.get('subtype', 'token'))
+                result = self.scanner.scan(item['address'], use_ai=False, save=True, enable_poa=False)
+                self._mark_scanned(item['address'], result, 'token', item.get('subtype', 'token'))
                 scanned_count += 1
             except Exception as e:
                 log.error(f"  ❌ Token 扫描失败 {item['address'][:10]}...: {e}")
@@ -101,8 +116,8 @@ class HourlyContractAnalyzer:
         # DApp 类：深扫
         for item in by_category['dapp']:
             try:
-                self.scanner.scan(item['address'], use_ai=True, save=True, enable_poa=False)
-                self._mark_scanned(item['address'], 'dapp', item.get('subtype', 'custom_dapp'))
+                result = self.scanner.scan(item['address'], use_ai=True, save=True, enable_poa=False)
+                self._mark_scanned(item['address'], result, 'dapp', item.get('subtype', 'custom_dapp'))
                 scanned_count += 1
             except Exception as e:
                 log.error(f"  ❌ DApp 扫描失败 {item['address'][:10]}...: {e}")
@@ -110,27 +125,33 @@ class HourlyContractAnalyzer:
         # Other 类：中度扫描
         for item in by_category['other']:
             try:
-                self.scanner.scan(item['address'], use_ai=False, save=True, enable_poa=False)
-                self._mark_scanned(item['address'], 'other', item.get('subtype', 'unknown'))
+                result = self.scanner.scan(item['address'], use_ai=False, save=True, enable_poa=False)
+                self._mark_scanned(item['address'], result, 'other', item.get('subtype', 'unknown'))
                 scanned_count += 1
             except Exception as e:
                 log.error(f"  ❌ Other 扫描失败 {item['address'][:10]}...: {e}")
         
         log.info(f"\n✅ 批次分析完成: {scanned_count}/{len(contracts)} 成功")
     
-    def _mark_scanned(self, address: str, broad_category: str, subtype: str):
-        """标记为已扫描"""
+    def _mark_scanned(self, address: str, scan_result: dict, broad_category: str, subtype: str):
+        """标记为已扫描，并同步 latest_scan + 分类元数据。"""
+        self.db.update_observed_contract_scan_result(address, 'scanned', scan_result)
         with self.db._conn() as conn:
+            row = conn.execute(
+                "SELECT metadata_json FROM observed_contracts WHERE address = ?",
+                (address,),
+            ).fetchone()
+            metadata = {}
+            if row:
+                try:
+                    metadata = json.loads(row["metadata_json"] or "{}")
+                except Exception:
+                    metadata = {}
+            metadata["broad_category"] = broad_category
+            metadata["subtype"] = subtype
             conn.execute(
-                """UPDATE observed_contracts
-                   SET scan_status = 'scanned',
-                       metadata_json = json_set(
-                           COALESCE(metadata_json, '{}'),
-                           '$.broad_category', ?,
-                           '$.subtype', ?
-                       )
-                   WHERE address = ?""",
-                (broad_category, subtype, address)
+                "UPDATE observed_contracts SET metadata_json = ? WHERE address = ?",
+                (json.dumps(metadata, ensure_ascii=False), address),
             )
 
 
