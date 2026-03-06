@@ -324,9 +324,6 @@ def scan_next_batch(addresses: List[str], tracker: ProgressTracker, use_ai: bool
                 'timestamp': datetime.now()
             })
     
-    # 自动刷新
-    time.sleep(0.5)
-    st.rerun()
 
 
 if __name__ == "__main__":
