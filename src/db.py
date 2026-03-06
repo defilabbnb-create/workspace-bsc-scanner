@@ -380,9 +380,84 @@ class Database:
                     "priority_level": scan_result.get("priority_level", "NORMAL"),
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }
+                metadata["priority"] = scan_result.get("priority_level", metadata.get("priority", "NORMAL"))
+                metadata["priority_reason"] = scan_result.get("priority_reason", metadata.get("priority_reason", ""))
+                metadata["monitor_context"] = {
+                    **(metadata.get("monitor_context") or {}),
+                    "priority": scan_result.get("priority_level", metadata.get("priority", "NORMAL")),
+                    "reason": scan_result.get("priority_reason", metadata.get("priority_reason", "")),
+                }
+                metadata["lifecycle_state"] = metadata.get("lifecycle_state") or "source-ready"
             conn.execute(
                 """UPDATE observed_contracts
                    SET scan_status = ?, metadata_json = ?
                    WHERE address = ?""",
                 (scan_status, json.dumps(metadata, ensure_ascii=False), address),
             )
+
+    def get_pending_source_contracts(self, limit: int = 50) -> list[dict]:
+        """获取待源码回查合约"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          source_code_saved, bytecode_saved, source_type, scan_status,
+                          observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE is_opensource = 0
+                     AND json_extract(metadata_json, '$.lifecycle_state') = 'pending-source'
+                   ORDER BY observed_at DESC
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
+
+    def get_top_priority_contracts(self, limit: int = 20) -> list[dict]:
+        """获取高优先级合约"""
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT address, first_seen_block, balance_wei, is_opensource,
+                          scan_status, observed_at, metadata_json
+                   FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.priority') = 'TOP_PRIORITY'
+                   ORDER BY observed_at DESC
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+                except Exception:
+                    item["metadata"] = {}
+                result.append(item)
+            return result
+
+    def get_lifecycle_stats(self) -> dict:
+        """获取生命周期与优先级统计"""
+        with self._conn() as conn:
+            pending_source = conn.execute(
+                """SELECT COUNT(*) FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.lifecycle_state') = 'pending-source'"""
+            ).fetchone()[0]
+            source_ready = conn.execute(
+                """SELECT COUNT(*) FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.lifecycle_state') = 'source-ready'"""
+            ).fetchone()[0]
+            top_priority = conn.execute(
+                """SELECT COUNT(*) FROM observed_contracts
+                   WHERE json_extract(metadata_json, '$.priority') = 'TOP_PRIORITY'"""
+            ).fetchone()[0]
+            return {
+                'pending_source': pending_source,
+                'source_ready': source_ready,
+                'top_priority': top_priority,
+            }

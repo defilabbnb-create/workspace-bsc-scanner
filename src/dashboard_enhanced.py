@@ -152,6 +152,9 @@ elif page == "📡 实时采集":
     
     # 获取统计
     obs_stats = db.get_observed_contracts_stats()
+    lifecycle_stats = db.get_lifecycle_stats()
+    pending_source_contracts = db.get_pending_source_contracts(limit=10)
+    top_priority_contracts = db.get_top_priority_contracts(limit=10)
     
     # 顶部指标
     col1, col2, col3, col4 = st.columns(4)
@@ -168,6 +171,16 @@ elif page == "📡 实时采集":
     
     with col4:
         st.metric("开源率", f"{obs_stats['opensource']/max(1, obs_stats['total'])*100:.1f}%")
+
+    st.markdown("---")
+
+    life1, life2, life3 = st.columns(3)
+    with life1:
+        st.metric("Pending-Source", lifecycle_stats.get('pending_source', 0))
+    with life2:
+        st.metric("Source-Ready", lifecycle_stats.get('source_ready', 0))
+    with life3:
+        st.metric("TOP_PRIORITY", lifecycle_stats.get('top_priority', 0))
     
     st.markdown("---")
     
