@@ -89,7 +89,9 @@ def test_source_state_update_and_scan_sync():
     meta = item["metadata"]
     assert meta["lifecycle_state"] == "source-ready"
     assert meta["latest_scan"]["risk_score"] == 88
+    assert meta["latest_scan"]["priority_reason"] == "high_balance_new_contract"
     assert meta["priority"] == "TOP_PRIORITY"
+    assert meta["priority_reason"] == "high_balance_new_contract"
     stats = db.get_lifecycle_stats()
     assert stats["source_ready_scanned"] >= 1
 

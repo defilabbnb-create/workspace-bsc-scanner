@@ -422,10 +422,11 @@ elif page == "📡 实时采集":
         for item in source_ready_items[:8]:
             meta = item.get("metadata", {}) or {}
             latest_scan = meta.get("latest_scan") or {}
-            state = "已扫描" if latest_scan else "待深扫"
+            state = "已扫描" if item.get("scan_status") == "scanned" else "待深扫"
             st.caption(
                 f"• {item['address'][:10]}... | {meta.get('broad_category', 'unknown')} | "
-                f"{state} | priority={meta.get('priority', 'NORMAL')}"
+                f"{state} | priority={meta.get('priority', 'NORMAL')} | "
+                f"risk={latest_scan.get('risk_score', '-') if latest_scan else '-'}"
             )
     else:
         st.caption("最近记录中暂无 source-ready 项")

@@ -384,11 +384,14 @@ class Database:
                     "risk_level": scan_result.get("risk_level", "UNKNOWN"),
                     "total_findings": scan_result.get("total_findings", 0),
                     "scan_id": scan_result.get("scan_id"),
+                    "contract_name": scan_result.get("contract_name") or scan_result.get("name", metadata.get("contract_name", "")),
                     "capability_coverage": scan_result.get("capability_coverage", {}),
                     "degraded_flags": scan_result.get("degraded_flags", []),
                     "priority_level": scan_result.get("priority_level", "NORMAL"),
+                    "priority_reason": scan_result.get("priority_reason", metadata.get("priority_reason", "")),
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }
+                metadata["contract_name"] = scan_result.get("contract_name") or scan_result.get("name", metadata.get("contract_name", ""))
                 metadata["priority"] = scan_result.get("priority_level", metadata.get("priority", "NORMAL"))
                 metadata["priority_reason"] = scan_result.get("priority_reason", metadata.get("priority_reason", ""))
                 metadata["monitor_context"] = {

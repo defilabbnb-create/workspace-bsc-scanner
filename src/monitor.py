@@ -61,6 +61,7 @@ class EnhancedContractMonitor:
         }
         
         self._pending_contracts = set()
+        self._activity_tracker = {}
         self._recheck_task = None
         self._recheck_interval_seconds = 60
 
