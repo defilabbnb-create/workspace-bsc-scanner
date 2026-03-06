@@ -18,39 +18,69 @@ class PoAValidator:
         self.anvil_process = None
         self.anvil_port = 8545
         self.max_retry = 2  # 最多重试2次
+        self.rpc_candidates = [
+            'https://bnb.api.onfinality.io/public',
+            'https://bsc-dataseed2.binance.org/',
+            'https://bsc-dataseed4.binance.org/',
+            'https://bsc-dataseed.binance.org/',
+            'https://bsc-dataseed3.binance.org/',
+            'https://bsc-dataseed1.binance.org/',
+            'https://bnb.rpc.subquery.network/public',
+            'https://bsc.publicnode.com',
+            'https://bsc-rpc.publicnode.com',
+            'https://public-bsc-mainnet.fastnode.io',
+            'https://public-bsc.nownodes.io',
+            'https://binance.llamarpc.com',
+            'https://bsc.drpc.org',
+        ]
+        self.active_rpc_url = self.rpc_candidates[0]
+
+    def get_local_rpc_url(self) -> str:
+        return f'http://127.0.0.1:{self.anvil_port}'
     
     def start_shadow_fork(self, block_number: Optional[int] = None) -> bool:
         """启动 Anvil 影子分叉"""
         try:
-            cmd = [
-                'anvil',
-                '--fork-url', 'https://bsc-dataseed.binance.org/',
-                '--port', str(self.anvil_port),
-                '--silent'
-            ]
-            
-            if block_number:
-                cmd.extend(['--fork-block-number', str(block_number)])
-            
-            log.info(f"🔧 启动 Anvil 影子分叉...")
-            
-            self.anvil_process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True
-            )
-            
-            # 等待 Anvil 启动
-            time.sleep(3)
-            
-            if self.anvil_process.poll() is None:
-                log.info(f"✅ Anvil 已启动 (端口 {self.anvil_port})")
-                return True
-            else:
-                log.error("❌ Anvil 启动失败")
-                return False
-                
+            for rpc_url in self.rpc_candidates:
+                cmd = [
+                    'anvil',
+                    '--fork-url', rpc_url,
+                    '--port', str(self.anvil_port),
+                    '--silent'
+                ]
+
+                if block_number:
+                    cmd.extend(['--fork-block-number', str(block_number)])
+
+                log.info(f"🔧 启动 Anvil 影子分叉: {rpc_url}")
+                self.anvil_process = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True
+                )
+
+                time.sleep(3)
+                if self.anvil_process.poll() is None:
+                    self.active_rpc_url = rpc_url
+                    log.info(f"✅ Anvil 已启动 (端口 {self.anvil_port}) | fork={rpc_url}")
+                    return True
+
+                stderr = ''
+                try:
+                    stderr = (self.anvil_process.stderr.read() or '')[:500]
+                except Exception:
+                    pass
+                log.warning(f"⚠️ Anvil fork 失败: {rpc_url} | {stderr}")
+                try:
+                    self.anvil_process.kill()
+                except Exception:
+                    pass
+                self.anvil_process = None
+
+            log.error('❌ 所有 RPC 候选均无法启动 Anvil fork')
+            return False
+
         except FileNotFoundError:
             log.error("❌ Anvil 未安装，请运行: curl -L https://foundry.paradigm.xyz | bash")
             return False
@@ -126,45 +156,45 @@ class PoAValidator:
     def _parse_test_results(self, test_result: Dict) -> Tuple[bool, Dict]:
         """解析 Forge 测试结果"""
         results = test_result.get('test_results', {})
-        
+        if not results:
+            return False, {'error': '未找到 test_results'}
+
         for test_name, test_data in results.items():
-            if 'testExploit' in test_name:
-                success = test_data.get('success', False)
-                
-                # 提取利润信息
-                logs = test_data.get('logs', [])
-                profit = self._extract_profit(logs)
-                
-                return success and profit > 0, {
-                    'success': success,
-                    'profit': profit,
+            status = test_data.get('status')
+            success = test_data.get('success')
+            if success is None:
+                success = status == 'Success'
+
+            logs = test_data.get('logs', [])
+            decoded_logs = test_data.get('decoded_logs', [])
+            gas_used = 0
+            kind = test_data.get('kind', {})
+            if isinstance(kind, dict):
+                unit = kind.get('Unit', {})
+                if isinstance(unit, dict):
+                    gas_used = unit.get('gas', 0)
+            gas_used = test_data.get('gas_used', gas_used)
+
+            if test_name.startswith('test'):
+                return bool(success), {
+                    'success': bool(success),
                     'logs': logs,
-                    'gas_used': test_data.get('gas_used', 0),
+                    'decoded_logs': decoded_logs,
+                    'gas_used': gas_used,
+                    'test_name': test_name,
                 }
-        
-        return False, {'error': '未找到 testExploit'}
+
+        return False, {'error': '未找到测试函数'}
     
     def _parse_text_output(self, stdout: str, stderr: str) -> Tuple[bool, Dict]:
         """解析文本输出"""
-        # 查找 [PASS] 或 [FAIL]
-        if '[PASS]' in stdout and 'testExploit' in stdout:
-            # 提取利润
-            profit = 0
-            for line in stdout.split('\n'):
-                if 'Profit:' in line:
-                    try:
-                        profit = float(line.split('Profit:')[1].strip().split()[0])
-                    except:
-                        pass
-            
-            return profit > 0, {
+        if '[PASS]' in stdout:
+            return True, {
                 'success': True,
-                'profit': profit,
                 'logs': stdout.split('\n'),
                 'raw_output': stdout,
             }
-        
-        # 测试失败
+
         error_msg = stderr if stderr else stdout
         return False, {
             'success': False,

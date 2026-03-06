@@ -137,7 +137,7 @@ contract PoA_{title} is MinimalTest {{
     address constant TARGET = {address_literal};
 
     function setUp() public {{
-        vm.createSelectFork("https://bsc-dataseed.binance.org/");
+        // 本地 Anvil fork 由验证器注入，测试内不再二次 createSelectFork
     }}
 
     function testSecurityRepro_{title}() public {{
