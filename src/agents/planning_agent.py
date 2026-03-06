@@ -23,6 +23,8 @@ class ExecutionPlan:
     parallel_groups: List[List[str]]
     estimated_duration: float
     priority_level: str
+    capability_coverage: Dict[str, bool]
+    degraded_flags: List[str]
 
 
 class PlanningAgent(AnalysisAgent):
@@ -95,13 +97,32 @@ class PlanningAgent(AnalysisAgent):
         else:
             contract_type = 'unknown'
         
-        # 3. 制定执行计划
+        # 3. 计算 capability / degraded mode
+        capability_coverage = {
+            'has_source': has_source,
+            'has_bytecode': has_bytecode,
+            'ai_enabled': bool(enable_ai),
+            'poa_enabled': bool(enable_poa),
+            'slither_available': True,
+        }
+        degraded_flags: List[str] = []
+
+        if not has_source:
+            degraded_flags.append('source_unavailable')
+        if not enable_ai:
+            degraded_flags.append('ai_disabled')
+        if not enable_poa:
+            degraded_flags.append('poa_disabled')
+        
+        # 4. 制定执行计划
         plan = self._create_execution_plan(
             address=address,
             contract_type=contract_type,
             has_source=has_source,
             enable_ai=enable_ai,
-            enable_poa=enable_poa
+            enable_poa=enable_poa,
+            capability_coverage=capability_coverage,
+            degraded_flags=degraded_flags
         )
         
         log.info(f"[Planning] 合约类型: {contract_type}")
@@ -116,7 +137,9 @@ class PlanningAgent(AnalysisAgent):
             metadata={
                 'execution_plan': plan,
                 'contract_info': contract_info,
-                'contract_type': contract_type
+                'contract_type': contract_type,
+                'capability_coverage': capability_coverage,
+                'degraded_flags': degraded_flags,
             },
             duration=0
         )
@@ -127,7 +150,9 @@ class PlanningAgent(AnalysisAgent):
         contract_type: str,
         has_source: bool,
         enable_ai: bool,
-        enable_poa: bool
+        enable_poa: bool,
+        capability_coverage: Dict[str, bool],
+        degraded_flags: List[str]
     ) -> ExecutionPlan:
         """
         创建执行计划
@@ -189,7 +214,9 @@ class PlanningAgent(AnalysisAgent):
             agents=agents,
             parallel_groups=parallel_groups,
             estimated_duration=estimated_duration,
-            priority_level=priority_level
+            priority_level=priority_level,
+            capability_coverage=capability_coverage,
+            degraded_flags=degraded_flags
         )
     
     def _create_parallel_groups(

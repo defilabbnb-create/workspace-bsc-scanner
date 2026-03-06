@@ -27,6 +27,8 @@ class ExecutionPlan:
     agents: List[BaseAgent]
     parallel_groups: List[List[BaseAgent]]
     estimated_duration: float
+    capability_coverage: Dict[str, bool]
+    degraded_flags: List[str]
 
 
 class MasterOrchestrator:
@@ -59,6 +61,8 @@ class MasterOrchestrator:
             agents=agent_instances,
             parallel_groups=parallel_groups,
             estimated_duration=plan_data.estimated_duration,
+            capability_coverage=getattr(plan_data, 'capability_coverage', {}),
+            degraded_flags=getattr(plan_data, 'degraded_flags', []),
         )
 
     async def orchestrate(
@@ -96,6 +100,8 @@ class MasterOrchestrator:
         context.update({
             'contract_info': contract_info,
             'contract_type': contract_type,
+            'capability_coverage': plan_result.metadata.get('capability_coverage', execution_plan.capability_coverage),
+            'degraded_flags': plan_result.metadata.get('degraded_flags', execution_plan.degraded_flags),
         })
 
         log.info(f"   ✅ 规划完成")
