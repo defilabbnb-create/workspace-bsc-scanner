@@ -1,762 +1,561 @@
-"""增强版仪表盘 - 批量扫描、进度追踪、结果导出"""
-import streamlit as st
-import plotly.graph_objects as go
-import plotly.express as px
-import pandas as pd
-from datetime import datetime, timedelta
-import sys
+"""增强版仪表盘 - 业务控制台重构版"""
+from __future__ import annotations
+
+import json
 import os
-import time
-import threading
+import subprocess
+import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
-# 修复导入路径
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from src.scanner import Scanner
-from src.db import Database
 from src.batch_scanner import BatchScanner, ScanProgress
+from src.db import Database
+from src.scanner import Scanner
 
-# 页面配置
+APP_ROOT = "/Users/v188/workspace-bsc-scanner"
+
 st.set_page_config(
-    page_title="BSC Security Scanner | Enhanced Dashboard",
+    page_title="BSC Scanner Console",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# 初始化
+
 @st.cache_resource
 def init_components():
     return Scanner(), Database(), BatchScanner(max_workers=3)
 
+
 scanner, db, batch_scanner = init_components()
 
-# 侧边栏
+
+def inject_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        .stApp {
+            background: linear-gradient(180deg, #0b1020 0%, #111827 40%, #0f172a 100%);
+            color: #e5e7eb;
+        }
+        [data-testid="stSidebar"] {
+            background: #0b1220;
+            border-right: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .block-container {
+            padding-top: 1.2rem;
+            padding-bottom: 2rem;
+            max-width: 1440px;
+        }
+        .hero-card {
+            background: linear-gradient(135deg, rgba(30,41,59,.92), rgba(15,23,42,.96));
+            border: 1px solid rgba(96,165,250,.18);
+            border-radius: 18px;
+            padding: 1.25rem 1.4rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 14px 40px rgba(0,0,0,.22);
+        }
+        .section-card {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 16px;
+            padding: 1rem 1.1rem;
+            margin-bottom: 1rem;
+        }
+        .section-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: .25rem;
+        }
+        .section-desc {
+            color: #94a3b8;
+            font-size: .92rem;
+            margin-bottom: .8rem;
+        }
+        .small-muted {
+            color: #94a3b8;
+            font-size: .88rem;
+        }
+        div[data-testid="stMetric"] {
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 16px;
+            padding: .8rem 1rem;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: .2rem .55rem;
+            border-radius: 999px;
+            font-size: .78rem;
+            margin-right: .35rem;
+            border: 1px solid rgba(148,163,184,.18);
+            background: rgba(30,41,59,.8);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+inject_styles()
+
+
+PAGE_OPTIONS = [
+    "🏠 仪表盘",
+    "📡 实时采集",
+    "⏱️ 批次分析",
+    "🔍 单个扫描",
+    "🗃️ 历史采集",
+    "📋 批量扫描",
+    "📊 扫描历史",
+    "📦 合约分类",
+]
+
+
 with st.sidebar:
     st.title("⚡ BSC Scanner")
-    st.markdown("---")
-    
-    page = st.radio(
-        "导航",
-        ["🏠 仪表盘", "📡 实时采集", "⏱️ 批次分析", "🔍 单个扫描", "🗃️ 历史采集", "📋 批量扫描", "📊 扫描历史", "📦 合约分类"],
-        label_visibility="collapsed"
-    )
-    
+    st.caption("多阶段合约采集 / 分析 / 风险控制台")
+    page = st.radio("导航", PAGE_OPTIONS, label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"🕐 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    if st.button("刷新当前页面", use_container_width=True):
+        st.rerun()
 
-# ============================================================
-# 页面 1: 仪表盘
-# ============================================================
-if page == "🏠 仪表盘":
-    st.title("🏠 BSC 合约安全扫描仪表盘")
-    
-    # 获取统计数据
-    stats = db.get_stats()
-    risk_distribution = stats.get("risk_distribution") or {
-        "critical": 0,
-        "high": 0,
-        "medium": 0,
-        "low": 0,
-        "safe": 0,
-    }
-    
-    # 顶部指标卡片
-    col1, col2, col3, col4, col5 = st.columns(5)
-    
-    with col1:
-        st.metric("总扫描数", stats["total"])
-    
-    with col2:
-        st.metric("高危合约", stats["high_risk"], 
-                 delta=f"{stats['high_risk']/stats['total']*100:.1f}%" if stats['total'] > 0 else "0%")
-    
-    with col3:
-        st.metric("平均风险分", f"{stats['avg_risk']:.1f}")
-    
-    with col4:
-        st.metric("今日扫描", stats.get("today_scans", 0))
-    
-    with col5:
-        st.metric("活跃监控", "✅ 运行中")
-    
-    st.markdown("---")
-    
-    # 风险分布
+
+def section(title: str, desc: str = "") -> None:
+    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
+    if desc:
+        st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
+
+
+def hero(title: str, desc: str) -> None:
+    st.markdown(
+        f'<div class="hero-card"><div class="section-title">{title}</div>'
+        f'<div class="section-desc">{desc}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def safe_float_bnb(balance_wei: str | int | None) -> float:
+    try:
+        return int(balance_wei or 0) / 10**18
+    except Exception:
+        return 0.0
+
+
+def status_badge(text: str) -> str:
+    return f'<span class="status-pill">{text}</span>'
+
+
+def render_contract_meta(item: dict) -> None:
+    meta = item.get("metadata", {}) or {}
+    badges = [
+        status_badge(meta.get("broad_category", "unknown")),
+        status_badge(meta.get("subtype", "-")),
+        status_badge(item.get("scan_status", "unknown")),
+        status_badge("开源" if item.get("is_opensource") else "未开源"),
+    ]
+    st.markdown("".join(badges), unsafe_allow_html=True)
     col1, col2 = st.columns(2)
-    
     with col1:
-        st.subheader("📊 风险等级分布")
-        
-        risk_data = {
-            "等级": ["严重", "高", "中", "低", "安全"],
-            "数量": [
-                risk_distribution["critical"],
-                risk_distribution["high"],
-                risk_distribution["medium"],
-                risk_distribution["low"],
-                risk_distribution["safe"]
-            ],
-            "颜色": ["#ff0000", "#ff6600", "#ffcc00", "#00ff00", "#00ccff"]
-        }
-        
-        fig = go.Figure(data=[go.Pie(
-            labels=risk_data["等级"],
-            values=risk_data["数量"],
-            marker=dict(colors=risk_data["颜色"]),
-            hole=0.4
-        )])
-        
-        fig.update_layout(
-            template="plotly_dark",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            height=400
-        )
-        
-        st.plotly_chart(fig, width="stretch")
-    
+        st.caption(f"地址: {item.get('address', '')}")
+        st.caption(f"区块: {item.get('first_seen_block', '-')}")
+        st.caption(f"余额: {safe_float_bnb(item.get('balance_wei')):.6f} BNB")
     with col2:
-        st.subheader("🔥 高危合约排行榜")
-        
-        leaderboard = db.get_leaderboard(limit=10)
-        
-        if leaderboard:
-            df = pd.DataFrame(leaderboard)
-            df["地址"] = df["address"].apply(lambda x: f"{x[:6]}...{x[-4:]}")
-            df["风险"] = df["risk_score"]
-            df["漏洞数"] = df["total_findings"]
-            
-            st.dataframe(
-                df[["地址", "风险", "漏洞数", "risk_level"]],
-                width="stretch",
-                height=350
-            )
-        else:
-            st.info("暂无扫描数据")
-    
-    st.markdown("---")
-    
-    # 时间趋势
-    st.subheader("📈 扫描趋势（最近 7 天）")
-    
-    # 这里可以添加时间趋势图
-    st.info("时间趋势图开发中...")
+        st.caption(f"发现时间: {item.get('observed_at', '-')}")
+        st.caption(f"priority: {meta.get('priority', 'NORMAL')}")
+        st.caption(f"lifecycle: {meta.get('lifecycle_state', '-')}")
 
-# ============================================================
-# 页面 2: 实时采集
-# ============================================================
+    latest_scan = meta.get("latest_scan") or {}
+    if latest_scan:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("最新风险分", latest_scan.get("risk_score", 0))
+        c2.metric("最新等级", latest_scan.get("risk_level", "UNKNOWN"))
+        c3.metric("漏洞数", latest_scan.get("total_findings", 0))
+
+
+
+def render_pipeline_diagram() -> None:
+    labels = [
+        "新合约发现",
+        "全量入库",
+        "pending-source",
+        "source-ready",
+        "小时批次分析",
+        "深度扫描",
+        "报告/告警",
+    ]
+    fig = go.Figure(
+        go.Sankey(
+            arrangement="snap",
+            node=dict(
+                pad=18,
+                thickness=20,
+                line=dict(color="rgba(255,255,255,0.08)", width=1),
+                label=labels,
+                color=[
+                    "#2563eb",
+                    "#0ea5e9",
+                    "#f59e0b",
+                    "#10b981",
+                    "#8b5cf6",
+                    "#ef4444",
+                    "#22c55e",
+                ],
+            ),
+            link=dict(
+                source=[0, 1, 1, 2, 3, 4, 5],
+                target=[1, 2, 3, 4, 4, 5, 6],
+                value=[10, 6, 4, 6, 4, 10, 10],
+                color=[
+                    "rgba(37,99,235,.35)",
+                    "rgba(245,158,11,.35)",
+                    "rgba(16,185,129,.35)",
+                    "rgba(139,92,246,.35)",
+                    "rgba(139,92,246,.35)",
+                    "rgba(239,68,68,.35)",
+                    "rgba(34,197,94,.35)",
+                ],
+            ),
+        )
+    )
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=10, r=10, t=10, b=10),
+        height=300,
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+
+
+def run_command(args: list[str], timeout: int = 300) -> tuple[bool, str]:
+    try:
+        result = subprocess.run(
+            args,
+            cwd=APP_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        output = (result.stdout or "") + ("\n" + result.stderr if result.stderr else "")
+        return result.returncode == 0, output.strip()
+    except Exception as e:
+        return False, str(e)
+
+
+if page == "🏠 仪表盘":
+    hero("BSC 安全控制台", "统一查看采集、分析、风险与生命周期进度；减少碎片页面和视觉噪音。")
+
+    stats = db.get_stats()
+    lifecycle = db.get_lifecycle_stats()
+    risk_distribution = stats.get("risk_distribution") or {"critical": 0, "high": 0, "medium": 0, "low": 0, "safe": 0}
+
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("总扫描数", stats["total"])
+    m2.metric("高危合约", stats["high_risk"])
+    m3.metric("平均风险分", f"{stats['avg_risk']:.1f}")
+    m4.metric("今日扫描", stats.get("today_scans", 0))
+    m5.metric("Pending-Source", lifecycle.get("pending_source", 0))
+
+    col1, col2 = st.columns([1.2, 1])
+    with col1:
+        section("分析流程图", "显示新合约从发现到报告输出的当前业务路径。")
+        render_pipeline_diagram()
+    with col2:
+        section("风险分布", "近期开启扫描后的风险等级分布。")
+        fig = go.Figure(
+            data=[go.Pie(
+                labels=["严重", "高", "中", "低", "安全"],
+                values=[
+                    risk_distribution["critical"],
+                    risk_distribution["high"],
+                    risk_distribution["medium"],
+                    risk_distribution["low"],
+                    risk_distribution["safe"],
+                ],
+                hole=0.56,
+                marker=dict(colors=["#ef4444", "#f97316", "#eab308", "#22c55e", "#38bdf8"]),
+            )]
+        )
+        fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=300, margin=dict(l=0, r=0, t=10, b=0))
+        st.plotly_chart(fig, use_container_width=True)
+
+    section("高危合约排行榜", "优先关注已经输出高风险结果的地址。")
+    leaderboard = db.get_leaderboard(limit=10)
+    if leaderboard:
+        df = pd.DataFrame(leaderboard)
+        df["地址"] = df["address"].apply(lambda x: f"{x[:8]}...{x[-6:]}")
+        st.dataframe(df[["地址", "risk_score", "risk_level", "total_findings", "scan_time"]], use_container_width=True, hide_index=True)
+    else:
+        st.info("暂无扫描数据")
+
 elif page == "📡 实时采集":
-    st.title("📡 实时合约采集监控")
-    
-    # 获取统计
+    hero("实时采集", "聚焦新合约进入系统后的状态、优先级、源码生命周期与当前排队情况。")
     obs_stats = db.get_observed_contracts_stats()
     lifecycle_stats = db.get_lifecycle_stats()
     pending_source_contracts = db.get_pending_source_contracts(limit=10)
     top_priority_contracts = db.get_top_priority_contracts(limit=10)
-    
-    # 顶部指标
-    col1, col2, col3, col4 = st.columns(4)
-    
-    with col1:
-        st.metric("总发现", obs_stats['total'])
-    
-    with col2:
-        st.metric("待分析", obs_stats['pending'], 
-                 delta=f"{obs_stats['pending']/max(1, obs_stats['total'])*100:.1f}%")
-    
-    with col3:
-        st.metric("已扫描", obs_stats['scanned'])
-    
-    with col4:
-        st.metric("开源率", f"{obs_stats['opensource']/max(1, obs_stats['total'])*100:.1f}%")
+    recent = db.get_recent_observed_contracts(limit=12)
 
-    st.markdown("---")
+    r1, r2, r3, r4 = st.columns(4)
+    r1.metric("总发现", obs_stats["total"])
+    r2.metric("待分析", obs_stats["pending"])
+    r3.metric("已扫描", obs_stats["scanned"])
+    r4.metric("开源率", f"{obs_stats['opensource'] / max(1, obs_stats['total']) * 100:.1f}%")
 
-    life1, life2, life3 = st.columns(3)
-    with life1:
-        st.metric("Pending-Source", lifecycle_stats.get('pending_source', 0))
-    with life2:
-        st.metric("Source-Ready", lifecycle_stats.get('source_ready', 0))
-    with life3:
-        st.metric("TOP_PRIORITY", lifecycle_stats.get('top_priority', 0))
-    
-    st.markdown("---")
-    
-    # 分类统计
+    l1, l2, l3 = st.columns(3)
+    l1.metric("Pending-Source", lifecycle_stats.get("pending_source", 0))
+    l2.metric("Source-Ready", lifecycle_stats.get("source_ready", 0))
+    l3.metric("TOP_PRIORITY", lifecycle_stats.get("top_priority", 0))
+
     col1, col2 = st.columns(2)
-    
     with col1:
-        st.subheader("📊 合约类别分布")
-        
-        by_cat = obs_stats.get('by_category', {})
-        if by_cat:
-            fig = go.Figure(data=[go.Pie(
-                labels=list(by_cat.keys()),
-                values=list(by_cat.values()),
-                marker=dict(colors=["#ff6600", "#00ccff", "#ffcc00"]),
-                hole=0.4
-            )])
-            
-            fig.update_layout(
-                template="plotly_dark",
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                height=350
-            )
-            
-            st.plotly_chart(fig, width="stretch")
+        section("回查队列", "未开源但已入库的合约，会进入源码回查生命周期。")
+        if pending_source_contracts:
+            for item in pending_source_contracts:
+                with st.expander(f"{item['address'][:10]}... | pending-source"):
+                    render_contract_meta(item)
+                    schedule = (item.get("metadata", {}) or {}).get("source_recheck_schedule", [])
+                    st.caption(f"回查计划: {', '.join(schedule) if schedule else 'none'}")
         else:
-            st.info("暂无分类数据")
-    
+            st.info("暂无 pending-source 合约")
     with col2:
-        st.subheader("🆕 最近发现的合约")
-        
-        recent = db.get_recent_observed_contracts(limit=10)
-        
-        if recent:
-            for item in recent:
-                addr = item['address']
-                meta = item.get('metadata', {})
-                cat = meta.get('broad_category', 'unknown')
-                subtype = meta.get('subtype', '')
-                opensource = "🟢 开源" if item['is_opensource'] else "🔴 未开源"
-                status = item['scan_status']
-                
-                with st.expander(f"{addr[:10]}... | {cat}/{subtype} | {opensource}"):
-                    st.caption(f"状态: {status}")
-                    st.caption(f"区块: {item['first_seen_block']}")
-                    st.caption(f"余额: {int(item['balance_wei']) / 10**18:.6f} BNB")
-                    st.caption(f"发现时间: {item['observed_at']}")
+        section("高优先级合约", "高余额新合约会被标为 TOP_PRIORITY。")
+        if top_priority_contracts:
+            for item in top_priority_contracts:
+                with st.expander(f"{item['address'][:10]}... | TOP_PRIORITY"):
+                    render_contract_meta(item)
+                    st.caption(f"原因: {(item.get('metadata', {}) or {}).get('priority_reason', '-')}")
+                    st.caption(f"monitor_context: {(item.get('metadata', {}) or {}).get('monitor_context', {})}")
         else:
-            st.info("暂无新合约")
+            st.info("暂无 TOP_PRIORITY 合约")
 
-# ============================================================
-# 页面 3: 批次分析
-# ============================================================
+    section("最近发现", "展示最新入库的合约，便于快速定位当前卡在哪个阶段。")
+    if recent:
+        for item in recent:
+            with st.expander(f"{item['address'][:10]}... | {(item.get('metadata', {}) or {}).get('broad_category', 'unknown')} | {item['scan_status']}"):
+                render_contract_meta(item)
+    else:
+        st.info("暂无新合约")
+
 elif page == "⏱️ 批次分析":
-    st.title("⏱️ 小时批次分析")
-    
+    hero("小时批次分析", "分类队列 + 一键触发批次分析；减少日志噪音，突出可执行操作。")
     obs_stats = db.get_observed_contracts_stats()
-    
-    st.subheader("📋 待分析队列")
-    
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        st.metric("待分析总数", obs_stats['pending'])
-    
-    with col2:
-        token_count = obs_stats.get('by_category', {}).get('token', 0)
-        st.metric("Token 类", token_count)
-    
-    with col3:
-        dapp_count = obs_stats.get('by_category', {}).get('dapp', 0)
-        st.metric("DApp 类", dapp_count)
-    
-    st.markdown("---")
-    
-    if st.button("🚀 立即触发批次分析", type="primary", use_container_width=True):
-        with st.spinner("正在分析..."):
-            try:
-                import subprocess
-                result = subprocess.run(
-                    ["./venv/bin/python", "scripts/hourly_contract_analyzer.py"],
-                    cwd="/Users/v188/workspace-bsc-scanner",
-                    capture_output=True,
-                    text=True,
-                    timeout=300
-                )
-                
-                if result.returncode == 0:
-                    st.success("✅ 批次分析完成！")
-                    st.text_area("输出日志", result.stdout, height=300)
-                else:
-                    st.error(f"❌ 分析失败: {result.stderr}")
-            except Exception as e:
-                st.error(f"❌ 执行失败: {e}")
-    
-    st.markdown("---")
-    st.info("💡 提示：批次分析会按 token / dapp / other 分类，分别采用不同深度的扫描策略")
+    pending_source_contracts = db.get_pending_source_contracts(limit=8)
 
-# ============================================================
-# 页面 4: 单个扫描
-# ============================================================
-elif page == "🔍 单个扫描":
-    st.title("🔍 单个合约扫描")
-    
-    col1, col2 = st.columns([3, 1])
-    
+    a1, a2, a3, a4 = st.columns(4)
+    a1.metric("待分析总数", obs_stats["pending"])
+    a2.metric("Token", obs_stats.get("by_category", {}).get("token", 0))
+    a3.metric("DApp", obs_stats.get("by_category", {}).get("dapp", 0))
+    a4.metric("Other", obs_stats.get("by_category", {}).get("other", 0))
+
+    col1, col2 = st.columns([1.2, 1])
     with col1:
-        address = st.text_input(
-            "合约地址",
-            placeholder="0x...",
-            help="输入 BSC 合约地址（42 字符，以 0x 开头）"
-        )
-    
+        section("执行控制", "运行每小时批次分析脚本，并直接查看日志。")
+        if st.button("🚀 立即触发批次分析", type="primary", use_container_width=True):
+            ok, output = run_command(["./venv/bin/python", "scripts/hourly_contract_analyzer.py"], timeout=600)
+            if ok:
+                st.success("批次分析完成")
+            else:
+                st.error("批次分析失败")
+            st.text_area("执行日志", output, height=320)
     with col2:
-        use_ai = st.checkbox("启用 AI 审计", value=True)
-    
-    if st.button("🚀 开始扫描", type="primary", width="stretch"):
-        if not address or len(address) != 42 or not address.startswith("0x"):
-            st.error("❌ 请输入有效的合约地址")
+        section("源码回查关注", "辅助判断当前深扫瓶颈是否来自未开源合约。")
+        if pending_source_contracts:
+            for item in pending_source_contracts:
+                st.caption(f"• {item['address'][:10]}... | {(item.get('metadata', {}) or {}).get('priority', 'NORMAL')}")
         else:
-            with st.spinner("🔍 扫描中..."):
-                try:
-                    result = scanner.scan(address, use_ai=use_ai, save=True)
-                    db.update_observed_contract_scan_result(address.strip().lower(), "scanned", result)
-                    
-                    st.success("✅ 扫描完成！")
-                    
-                    # 显示结果
-                    capability_coverage = result.get("capability_coverage", {})
-                    degraded_flags = result.get("degraded_flags", [])
-                    col1, col2, col3 = st.columns(3)
-                    
-                    with col1:
-                        st.metric("风险分", result.get("risk_score", 0))
-                    
-                    with col2:
-                        risk_color = {
-                            "CRITICAL": "🔴",
-                            "HIGH": "🟠",
-                            "MEDIUM": "🟡",
-                            "LOW": "🟢",
-                            "SAFE": "🔵"
-                        }.get(result.get("risk_level", "UNKNOWN"), "⚪")
-                        st.metric("风险等级", f"{risk_color} {result.get('risk_level', 'UNKNOWN')}")
-                    
-                    with col3:
-                        st.metric("漏洞数", result.get("total_findings", 0))
+            st.caption("暂无 pending-source")
 
-                    if capability_coverage or degraded_flags:
-                        st.markdown("---")
-                        meta_col1, meta_col2 = st.columns(2)
-                        with meta_col1:
-                            st.caption(f"能力覆盖: {capability_coverage}")
-                        with meta_col2:
-                            st.caption(f"降级标记: {degraded_flags or ['none']}")
-                    
-                    # 漏洞详情
-                    if result["findings"]:
-                        st.subheader("🐛 发现的漏洞")
-                        
-                        for i, finding in enumerate(result["findings"], 1):
-                            severity_color = {
-                                "critical": "🔴",
-                                "high": "🟠",
-                                "medium": "🟡",
-                                "low": "🟢"
-                            }.get(finding["severity"], "⚪")
-                            
-                            with st.expander(f"{severity_color} {i}. {finding['description'][:80]}..."):
-                                st.markdown(f"**严重性**: {finding['severity'].upper()}")
-                                st.markdown(f"**规则**: `{finding['rule_id']}`")
-                                st.markdown(f"**描述**: {finding['description']}")
-                                
+elif page == "🔍 单个扫描":
+    hero("单地址扫描", "输入目标地址后直接触发扫描，并把结果同步回 observed_contracts。")
+    col1, col2, col3 = st.columns([3, 1, 1])
+    with col1:
+        address = st.text_input("合约地址", placeholder="0x...")
+    with col2:
+        use_ai = st.checkbox("启用 AI", value=True)
+    with col3:
+        network = st.selectbox("网络", ["bsc_mainnet", "bsc_testnet"])
+
+    if st.button("开始扫描", type="primary", use_container_width=True):
+        if not address or len(address) != 42 or not address.startswith("0x"):
+            st.error("请输入有效合约地址")
+        else:
+            with st.spinner("扫描中..."):
+                try:
+                    result = scanner.scan(address, use_ai=use_ai, save=True, network=network)
+                    db.update_observed_contract_scan_result(address.strip().lower(), "scanned", result)
+                    s1, s2, s3 = st.columns(3)
+                    s1.metric("风险分", result.get("risk_score", 0))
+                    s2.metric("风险等级", result.get("risk_level", "UNKNOWN"))
+                    s3.metric("漏洞数", result.get("total_findings", 0))
+                    st.caption(f"priority={result.get('priority_level', 'NORMAL')} | degraded={result.get('degraded_flags', [])}")
+                    findings = result.get("findings", [])
+                    if findings:
+                        section("漏洞详情")
+                        for idx, finding in enumerate(findings, 1):
+                            with st.expander(f"{idx}. {finding.get('rule_id', 'unknown')} | {finding.get('severity', 'unknown')}"):
+                                st.write(finding.get("description", ""))
+                                if finding.get("recommendation"):
+                                    st.info(finding["recommendation"])
                                 if finding.get("code"):
                                     st.code(finding["code"], language="solidity")
-                                
-                                if finding.get("recommendation"):
-                                    st.info(f"💡 建议: {finding['recommendation']}")
-                    else:
-                        st.success("✅ 未发现明显漏洞")
-                    
-                    # 导出按钮
-                    st.markdown("---")
-                    col1, col2 = st.columns(2)
-                    
-                    with col1:
-                        st.download_button(
-                            "📥 下载 JSON 报告",
-                            data=str(result),
-                            file_name=f"{address}_report.json",
-                            mime="application/json"
-                        )
-                    
+                    st.download_button(
+                        "下载 JSON 报告",
+                        data=json.dumps(result, ensure_ascii=False, indent=2),
+                        file_name=f"{address.lower()}_report.json",
+                        mime="application/json",
+                        use_container_width=True,
+                    )
                 except Exception as e:
-                    st.error(f"❌ 扫描失败: {e}")
+                    st.error(f"扫描失败: {e}")
 
-# ============================================================
-# 页面 5: 历史采集
-# ============================================================
 elif page == "🗃️ 历史采集":
-    st.title("🗃️ 历史采集控制台")
-
-    st.subheader("📚 历史索引参数")
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
+    hero("历史采集控制台", "把历史回填从脚本操作转成可视化控制，减少误操作。")
+    c1, c2, c3 = st.columns(3)
+    with c1:
         start_date = st.date_input("开始日期", value=datetime.now().date() - timedelta(days=7))
-    with col2:
+    with c2:
         end_date = st.date_input("结束日期", value=datetime.now().date())
-    with col3:
-        min_value = st.number_input("最小价值过滤(BNB)", min_value=0.0, value=0.0, step=0.1)
+    with c3:
+        min_value = st.number_input("最小价值(BNB)", min_value=0.0, value=0.0, step=0.1)
 
-    st.caption("当前默认策略：全量轻索引，默认不过滤新建合约；历史回填可按需设置过滤值。")
-
-    col_a, col_b = st.columns(2)
-    with col_a:
-        if st.button("📥 启动历史索引", type="primary", width="stretch"):
-            with st.spinner("正在执行历史索引..."):
-                try:
-                    import subprocess
-                    result = subprocess.run(
-                        [
-                            "./venv/bin/python", "src/historical_scanner.py",
-                            "--index",
-                            "--start-date", start_date.strftime("%Y-%m-%d"),
-                            "--end-date", end_date.strftime("%Y-%m-%d"),
-                            "--min-value", str(min_value),
-                        ],
-                        cwd="/Users/v188/workspace-bsc-scanner",
-                        capture_output=True,
-                        text=True,
-                        timeout=1800,
-                    )
-                    if result.returncode == 0:
-                        st.success("✅ 历史索引完成")
-                        st.text_area("索引输出", result.stdout, height=260)
-                    else:
-                        st.error("❌ 历史索引失败")
-                        st.text_area("错误输出", result.stderr or result.stdout, height=260)
-                except Exception as e:
-                    st.error(f"❌ 执行失败: {e}")
-
-    with col_b:
+    left, right = st.columns(2)
+    with left:
+        if st.button("启动历史索引", type="primary", use_container_width=True):
+            ok, output = run_command([
+                "./venv/bin/python", "src/historical_scanner.py",
+                "--index",
+                "--start-date", start_date.strftime("%Y-%m-%d"),
+                "--end-date", end_date.strftime("%Y-%m-%d"),
+                "--min-value", str(min_value),
+            ], timeout=1800)
+            st.success("历史索引完成" if ok else "历史索引失败") if ok else st.error("历史索引失败")
+            st.text_area("索引输出", output, height=280)
+    with right:
         scan_limit = st.number_input("历史扫描数量", min_value=1, value=100, step=50)
-        if st.button("🧪 启动历史扫描", width="stretch"):
-            with st.spinner("正在执行历史扫描..."):
-                try:
-                    import subprocess
-                    result = subprocess.run(
-                        [
-                            "./venv/bin/python", "src/historical_scanner.py",
-                            "--scan",
-                            "--limit", str(scan_limit),
-                            "--min-value", str(min_value),
-                        ],
-                        cwd="/Users/v188/workspace-bsc-scanner",
-                        capture_output=True,
-                        text=True,
-                        timeout=1800,
-                    )
-                    if result.returncode == 0:
-                        st.success("✅ 历史扫描完成")
-                        st.text_area("扫描输出", result.stdout, height=260)
-                    else:
-                        st.error("❌ 历史扫描失败")
-                        st.text_area("错误输出", result.stderr or result.stdout, height=260)
-                except Exception as e:
-                    st.error(f"❌ 执行失败: {e}")
+        if st.button("启动历史扫描", use_container_width=True):
+            ok, output = run_command([
+                "./venv/bin/python", "src/historical_scanner.py",
+                "--scan",
+                "--limit", str(scan_limit),
+                "--min-value", str(min_value),
+            ], timeout=1800)
+            st.success("历史扫描完成" if ok else "历史扫描失败") if ok else st.error("历史扫描失败")
+            st.text_area("扫描输出", output, height=280)
 
-    st.markdown("---")
-    st.info("💡 推荐执行顺序：先索引历史区间，再分批执行历史扫描，避免一次性打满 API 与本地分析资源。")
-
-# ============================================================
-# 页面 6: 批量扫描
-# ============================================================
 elif page == "📋 批量扫描":
-    st.title("📋 批量合约扫描")
-    
-    st.markdown("""
-    ### 📝 使用说明
-    
-    1. **准备地址列表文件**（支持 `.txt` 或 `.csv`）
-       - TXT 格式：每行一个地址
-       - CSV 格式：第一列为地址
-    
-    2. **上传文件并配置参数**
-    
-    3. **开始扫描**，实时查看进度
-    
-    4. **下载结果**（CSV、JSON、Markdown 报告）
-    """)
-    
-    st.markdown("---")
-    
-    # 文件上传
-    uploaded_file = st.file_uploader(
-        "上传地址列表",
-        type=["txt", "csv"],
-        help="支持 TXT 和 CSV 格式"
-    )
-    
+    hero("批量扫描", "保持批处理能力，但收敛信息密度，突出进度与结果。")
+    uploaded_file = st.file_uploader("上传地址列表", type=["txt", "csv"])
     col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        use_ai = st.checkbox("启用 AI 审计", value=True, key="batch_ai")
-    
-    with col2:
-        resume = st.checkbox("断点续传", value=True, help="跳过已扫描地址")
-    
-    with col3:
-        max_workers = st.slider("并发数", 1, 5, 3)
-    
+    use_ai = col1.checkbox("启用 AI 审计", value=True, key="batch_ai")
+    resume = col2.checkbox("断点续传", value=True)
+    max_workers = col3.slider("并发数", 1, 5, 3)
+
     if uploaded_file:
-        # 保存上传的文件
         temp_file = Path("temp") / uploaded_file.name
         temp_file.parent.mkdir(exist_ok=True)
-        
-        with open(temp_file, "wb") as f:
-            f.write(uploaded_file.getbuffer())
-        
-        # 预览地址
-        with open(temp_file, "r") as f:
-            lines = f.readlines()[:10]
-            st.text_area("文件预览（前 10 行）", "".join(lines), height=150)
-        
-        if st.button("🚀 开始批量扫描", type="primary", width="stretch"):
-            # 进度显示
+        temp_file.write_bytes(uploaded_file.getbuffer())
+        preview = temp_file.read_text(errors="ignore").splitlines()[:10]
+        st.text_area("文件预览", "\n".join(preview), height=140)
+
+        if st.button("开始批量扫描", type="primary", use_container_width=True):
             progress_bar = st.progress(0)
             status_text = st.empty()
-            metrics_cols = st.columns(4)
-            
-            # 进度回调
+            metric_cols = st.columns(4)
+
             def update_progress(progress: ScanProgress):
                 progress_bar.progress(progress.progress_percent / 100)
                 status_text.text(
-                    f"进度: {progress.completed}/{progress.total} | "
-                    f"高危: {progress.critical_risk} | 失败: {progress.failed} | "
-                    f"ETA: {progress.eta_seconds:.0f}s"
+                    f"进度: {progress.completed}/{progress.total} | 高危: {progress.critical_risk} | 失败: {progress.failed} | ETA: {progress.eta_seconds:.0f}s"
                 )
-                
-                with metrics_cols[0]:
-                    st.metric("已完成", progress.completed)
-                with metrics_cols[1]:
-                    st.metric("高危", progress.critical_risk)
-                with metrics_cols[2]:
-                    st.metric("中危", progress.high_risk)
-                with metrics_cols[3]:
-                    st.metric("失败", progress.failed)
-            
-            # 启动扫描
+                metric_cols[0].metric("已完成", progress.completed)
+                metric_cols[1].metric("高危", progress.critical_risk)
+                metric_cols[2].metric("中危", progress.high_risk)
+                metric_cols[3].metric("失败", progress.failed)
+
             batch_scanner.max_workers = max_workers
             batch_scanner.add_progress_callback(update_progress)
-            
             try:
-                summary = batch_scanner.scan_from_file(
-                    str(temp_file),
-                    use_ai=use_ai,
-                    resume=resume
-                )
-                
-                st.success("✅ 批量扫描完成！")
-                
-                # 显示汇总
-                col1, col2, col3, col4 = st.columns(4)
-                
-                with col1:
-                    st.metric("总数", summary["total"])
-                with col2:
-                    st.metric("成功", summary["successful"])
-                with col3:
-                    st.metric("严重风险", summary["critical_risk"])
-                with col4:
-                    st.metric("高风险", summary["high_risk"])
-                
-                # 高危地址列表
-                if summary.get("high_risk_addresses"):
-                    st.subheader("🚨 高危合约列表")
-                    
-                    df = pd.DataFrame(summary["high_risk_addresses"])
-                    st.dataframe(df, width="stretch")
-                
-                # 下载结果
-                st.markdown("---")
-                st.subheader("📥 下载结果")
-                
-                output_dir = Path(summary["output_dir"])
-                
-                col1, col2, col3 = st.columns(3)
-                
-                with col1:
-                    csv_file = output_dir / "results.csv"
-                    if csv_file.exists():
-                        with open(csv_file, "rb") as f:
-                            st.download_button(
-                                "📊 下载 CSV",
-                                data=f.read(),
-                                file_name="results.csv",
-                                mime="text/csv"
-                            )
-                
-                with col2:
-                    summary_file = output_dir / "summary.json"
-                    if summary_file.exists():
-                        with open(summary_file, "rb") as f:
-                            st.download_button(
-                                "📋 下载汇总 JSON",
-                                data=f.read(),
-                                file_name="summary.json",
-                                mime="application/json"
-                            )
-                
-                with col3:
-                    report_file = output_dir / "REPORT.md"
-                    if report_file.exists():
-                        with open(report_file, "rb") as f:
-                            st.download_button(
-                                "📄 下载 Markdown 报告",
-                                data=f.read(),
-                                file_name="REPORT.md",
-                                mime="text/markdown"
-                            )
-                
+                summary = batch_scanner.scan_from_file(str(temp_file), use_ai=use_ai, resume=resume)
+                st.success("批量扫描完成")
+                s1, s2, s3, s4 = st.columns(4)
+                s1.metric("总数", summary["total"])
+                s2.metric("成功", summary["successful"])
+                s3.metric("严重风险", summary["critical_risk"])
+                s4.metric("高风险", summary["high_risk"])
             except Exception as e:
-                st.error(f"❌ 批量扫描失败: {e}")
+                st.error(f"批量扫描失败: {e}")
 
-# ============================================================
-# 页面 4: 扫描历史
-# ============================================================
 elif page == "📊 扫描历史":
-    st.title("📊 扫描历史")
-    
-    # 搜索
+    hero("扫描历史", "查看地址历史扫描结果，并联动 observed_contracts 生命周期。")
     search_address = st.text_input("搜索地址", placeholder="0x...")
-    
     if search_address:
         history = db.get_scan_history(search_address.lower())
         observed = db.get_recent_observed_by_status("scanned", limit=200)
         observed_map = {item["address"]: item for item in observed}
-        
         if history:
-            st.success(f"找到 {len(history)} 条扫描记录")
-            
             for record in history:
                 observed_item = observed_map.get(record["address"])
                 latest_scan = (observed_item or {}).get("metadata", {}).get("latest_scan", {})
-                with st.expander(f"扫描 #{record['id']} - {record['scan_time']}"):
-                    col1, col2, col3 = st.columns(3)
-                    
-                    with col1:
-                        st.metric("风险分", record["risk_score"])
-                    with col2:
-                        st.metric("风险等级", record["risk_level"])
-                    with col3:
-                        st.metric("漏洞数", record["total_findings"])
+                with st.expander(f"扫描 #{record['id']} | {record['scan_time']}"):
+                    h1, h2, h3 = st.columns(3)
+                    h1.metric("风险分", record["risk_score"])
+                    h2.metric("风险等级", record["risk_level"])
+                    h3.metric("漏洞数", record["total_findings"])
                     if latest_scan:
-                        st.caption(f"observed_contracts 同步状态: scanned | priority={latest_scan.get('priority_level', 'NORMAL')}")
+                        st.caption(f"observed_contracts 已同步 | priority={latest_scan.get('priority_level', 'NORMAL')}")
         else:
             st.info("未找到扫描记录")
     else:
-        # 显示最近扫描
-        st.subheader("最近扫描")
-        
         leaderboard = db.get_leaderboard(limit=20)
-        
         if leaderboard:
-            df = pd.DataFrame(leaderboard)
-            st.dataframe(df, width="stretch")
+            st.dataframe(pd.DataFrame(leaderboard), use_container_width=True, hide_index=True)
+        else:
+            st.info("暂无扫描历史")
 
-# ============================================================
-# 页面 7: 合约分类
-# ============================================================
 elif page == "📦 合约分类":
-    st.title("📦 合约分类浏览")
-    
+    hero("合约分类", "按类别、开源状态、扫描状态浏览合约，并直接触发扫描。")
     obs_stats = db.get_observed_contracts_stats()
-    
-    # 筛选器
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        category_filter = st.selectbox(
-            "类别",
-            ["全部", "token", "dapp", "other"]
-        )
-    
-    with col2:
-        opensource_filter = st.selectbox(
-            "开源状态",
-            ["全部", "开源", "未开源"]
-        )
-    
-    with col3:
-        status_filter = st.selectbox(
-            "扫描状态",
-            ["全部", "collected", "scanned"]
-        )
-    
-    st.markdown("---")
-    
-    # 统计卡片
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        st.metric("Token 类", obs_stats.get('by_category', {}).get('token', 0))
-    
-    with col2:
-        st.metric("DApp 类", obs_stats.get('by_category', {}).get('dapp', 0))
-    
-    with col3:
-        st.metric("Other 类", obs_stats.get('by_category', {}).get('other', 0))
-    
-    st.markdown("---")
-    
-    # 获取合约列表
-    if category_filter != "全部":
-        contracts = db.get_contracts_by_category(category_filter, limit=100)
-    else:
-        contracts = db.get_recent_observed_contracts(limit=100)
-    
-    # 应用筛选
+    f1, f2, f3 = st.columns(3)
+    category_filter = f1.selectbox("类别", ["全部", "token", "dapp", "other"])
+    opensource_filter = f2.selectbox("开源状态", ["全部", "开源", "未开源"])
+    status_filter = f3.selectbox("扫描状态", ["全部", "collected", "scanned"])
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Token", obs_stats.get("by_category", {}).get("token", 0))
+    m2.metric("DApp", obs_stats.get("by_category", {}).get("dapp", 0))
+    m3.metric("Other", obs_stats.get("by_category", {}).get("other", 0))
+
+    contracts = db.get_contracts_by_category(category_filter, 100) if category_filter != "全部" else db.get_recent_observed_contracts(100)
     if opensource_filter != "全部":
-        is_open = (opensource_filter == "开源")
-        contracts = [c for c in contracts if c['is_opensource'] == is_open]
-    
+        want_open = opensource_filter == "开源"
+        contracts = [c for c in contracts if bool(c["is_opensource"]) is want_open]
     if status_filter != "全部":
-        contracts = [c for c in contracts if c['scan_status'] == status_filter]
-    
-    st.subheader(f"📋 合约列表（共 {len(contracts)} 个）")
-    
+        contracts = [c for c in contracts if c["scan_status"] == status_filter]
+
+    st.caption(f"当前筛选结果: {len(contracts)} 个")
     if contracts:
         for contract in contracts[:50]:
-            addr = contract['address']
-            meta = contract.get('metadata', {})
-            cat = meta.get('broad_category', 'unknown')
-            subtype = meta.get('subtype', '')
-            opensource = "🟢 开源" if contract['is_opensource'] else "🔴 未开源"
-            status = contract['scan_status']
-            balance = int(contract['balance_wei']) / 10**18
-            
-            with st.expander(f"{addr[:10]}... | {cat}/{subtype} | {opensource} | {status}"):
-                col1, col2 = st.columns(2)
-                
-                with col1:
-                    st.caption(f"地址: {addr}")
-                    st.caption(f"类别: {cat} / {subtype}")
-                    st.caption(f"余额: {balance:.6f} BNB")
-                
-                with col2:
-                    st.caption(f"区块: {contract['first_seen_block']}")
-                    st.caption(f"状态: {status}")
-                    st.caption(f"发现时间: {contract['observed_at']}")
-
-                latest_scan = meta.get("latest_scan") or {}
-                if latest_scan:
-                    st.markdown("---")
-                    m1, m2, m3 = st.columns(3)
-                    with m1:
-                        st.metric("最新风险分", latest_scan.get("risk_score", 0))
-                    with m2:
-                        st.metric("最新等级", latest_scan.get("risk_level", "UNKNOWN"))
-                    with m3:
-                        st.metric("漏洞数", latest_scan.get("total_findings", 0))
-                
-                if status == 'collected':
-                    if st.button(f"立即扫描", key=f"scan_{addr}"):
-                        with st.spinner("扫描中..."):
-                            try:
-                                result = scanner.scan(addr, use_ai=(cat == 'dapp'), save=True)
-                                db.update_observed_contract_scan_result(addr, "scanned", result)
-                                st.success(f"✅ 扫描完成！风险分: {result['risk_score']}")
-                            except Exception as e:
-                                st.error(f"❌ 扫描失败: {e}")
+            with st.expander(f"{contract['address'][:10]}... | {(contract.get('metadata', {}) or {}).get('broad_category', 'unknown')} | {contract['scan_status']}"):
+                render_contract_meta(contract)
+                meta = contract.get("metadata", {}) or {}
+                if contract["scan_status"] == "collected":
+                    if st.button("立即扫描", key=f"scan_{contract['address']}", use_container_width=True):
+                        try:
+                            result = scanner.scan(contract["address"], use_ai=(meta.get("broad_category") == "dapp"), save=True)
+                            db.update_observed_contract_scan_result(contract["address"], "scanned", result)
+                            st.success(f"扫描完成，风险分 {result.get('risk_score', 0)}")
+                        except Exception as e:
+                            st.error(f"扫描失败: {e}")
     else:
         st.info("暂无符合条件的合约")
-
-# 自动刷新
-time.sleep(0.1)
-st.rerun()
