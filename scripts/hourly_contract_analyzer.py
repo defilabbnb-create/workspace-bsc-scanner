@@ -71,22 +71,23 @@ class HourlyContractAnalyzer:
             metadata = contract.get('metadata') or {}
             broad_category = metadata.get('broad_category')
             subtype = metadata.get('subtype')
+            bytecode = None
 
-            # 读取字节码
-            bytecode_path = ROOT / "data" / "bytecode" / f"{address}.bin"
-            if not bytecode_path.exists():
-                log.warning(f"  ⚠️  {address[:10]}... 字节码文件不存在")
-                continue
-            
-            bytecode = bytecode_path.read_text()
-            
-            # 优先复用采集阶段分类，缺失时再重算
+            # 优先复用采集阶段分类，缺失时才依赖字节码重算
             if not broad_category or broad_category == 'unknown':
+                bytecode_path = ROOT / "data" / "bytecode" / f"{address}.bin"
+                if not bytecode_path.exists():
+                    log.warning(f"  ⚠️  {address[:10]}... 缺少预分类且字节码文件不存在")
+                    continue
+                bytecode = bytecode_path.read_text()
                 result = self.classifier.analyze_contract(address, bytecode)
                 broad_category = result.get('broad_category', 'other')
                 subtype = result.get('subtype', 'unknown')
             else:
                 subtype = subtype or 'unknown'
+
+            if broad_category not in by_category:
+                broad_category = 'other'
             
             by_category[broad_category].append({
                 'address': address,

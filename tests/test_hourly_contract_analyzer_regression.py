@@ -98,7 +98,48 @@ def test_mark_scanned_syncs_latest_scan_and_category():
     assert meta["latest_scan"]["priority_level"] == "TOP_PRIORITY"
 
 
+def test_preclassified_contract_does_not_require_bytecode_file():
+    test_db = Database(ROOT / "data" / "test_hourly_regression.db")
+    analyzer = HourlyContractAnalyzer()
+    analyzer.db = test_db
+
+    address = "0x00000000000000000000000000000000000000c5"
+    seed_contract(
+        test_db,
+        address,
+        "source-ready",
+        datetime.now().isoformat(),
+        metadata={"broad_category": "token", "subtype": "erc20"},
+    )
+
+    calls = []
+
+    def fake_scan(addr: str, use_ai: bool = True, save: bool = True, enable_poa: bool = False):
+        calls.append((addr, use_ai, save, enable_poa))
+        return {
+            "risk_score": 12,
+            "risk_level": "LOW",
+            "total_findings": 1,
+            "scan_id": 1001,
+            "priority_level": "NORMAL",
+            "priority_reason": "hourly_batch",
+            "capability_coverage": {"static": True},
+            "degraded_flags": [],
+        }
+
+    analyzer.scanner.scan = fake_scan
+    analyzer.analyze_batch(limit=10)
+
+    assert any(call[0] == address for call in calls)
+    item = next(x for x in test_db.get_recent_observed_by_status("scanned", limit=20) if x["address"] == address)
+    meta = item["metadata"]
+    assert meta["broad_category"] == "token"
+    assert meta["subtype"] == "erc20"
+    assert meta["latest_scan"]["risk_score"] == 12
+
+
 if __name__ == "__main__":
     test_hourly_analyzer_only_selects_source_ready()
     test_mark_scanned_syncs_latest_scan_and_category()
+    test_preclassified_contract_does_not_require_bytecode_file()
     print("OK hourly regression")
