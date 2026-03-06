@@ -3,6 +3,7 @@
 """
 import logging
 import shutil
+import subprocess
 from typing import Dict, List, Any
 from dataclasses import dataclass
 
@@ -42,6 +43,7 @@ class PlanningAgent(AnalysisAgent):
         # 热路径缓存：避免重复链上调用
         self._contract_info_cache: Dict[str, Dict] = {}
         self._classification_cache: Dict[str, Dict] = {}
+        self._slither_probe_cache: Dict[str, Any] | None = None
     
     async def analyze(self, context: Dict[str, Any]) -> AgentResult:
         """
@@ -99,13 +101,16 @@ class PlanningAgent(AnalysisAgent):
             contract_type = 'unknown'
         
         # 3. 计算 capability / degraded mode
-        slither_available = shutil.which('slither') is not None
+        slither_probe = self._detect_slither_capability()
+        slither_available = bool(slither_probe.get('available', False))
         capability_coverage = {
             'has_source': has_source,
             'has_bytecode': has_bytecode,
             'ai_enabled': bool(enable_ai),
             'poa_enabled': bool(enable_poa),
             'slither_available': slither_available,
+            'slither_version': slither_probe.get('version', ''),
+            'slither_path': slither_probe.get('path', ''),
         }
         degraded_flags: List[str] = []
 
@@ -147,6 +152,38 @@ class PlanningAgent(AnalysisAgent):
             },
             duration=0
         )
+
+    def _detect_slither_capability(self) -> Dict[str, Any]:
+        """真实探测 Slither 是否可执行，并缓存结果。"""
+        if self._slither_probe_cache is not None:
+            return self._slither_probe_cache
+
+        slither_path = shutil.which('slither')
+        probe: Dict[str, Any] = {
+            'available': False,
+            'path': slither_path or '',
+            'version': '',
+        }
+        if not slither_path:
+            self._slither_probe_cache = probe
+            return probe
+
+        try:
+            result = subprocess.run(
+                [slither_path, '--version'],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            version_text = (result.stdout or result.stderr or '').strip().splitlines()
+            probe['version'] = version_text[0] if version_text else ''
+            probe['available'] = result.returncode == 0
+        except Exception as e:
+            probe['version'] = f'probe_failed:{type(e).__name__}'
+            probe['available'] = False
+
+        self._slither_probe_cache = probe
+        return probe
     
     def _create_execution_plan(
         self,
