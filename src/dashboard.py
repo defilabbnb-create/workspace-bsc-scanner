@@ -422,7 +422,7 @@ with col1:
         <div style='color:#00ff41;font-size:1.8rem;font-weight:700;'>{:,}</div>
         <div style='color:#00d9ff;font-size:0.75rem;'>今日扫描</div>
     </div>
-    """.format(stats.get('total', 0)), unsafe_allow_html=True)
+    """.format(stats.get('today_scans', 0)), unsafe_allow_html=True)
 
 with col2:
     st.markdown("""
@@ -520,7 +520,7 @@ if scan_btn and contract_address:
                 """, unsafe_allow_html=True)
             
             with col3:
-                findings_count = len(result.get("findings", []))
+                findings_count = result.get("total_findings", len(result.get("findings", [])))
                 st.markdown(f"""
                 <div class='metric-card'>
                     <div style='color:#ff0080;font-size:2.5rem;font-weight:700;'>{findings_count}</div>
@@ -562,12 +562,14 @@ if scan_btn and contract_address:
                 st.success("✅ 未检测到严重漏洞")
             
             # 合约信息
+            capability_coverage = result.get("capability_coverage", {})
+            degraded_flags = result.get("degraded_flags", [])
             st.markdown("### 📄 合约信息")
             col1, col2 = st.columns(2)
             with col1:
                 st.markdown(f"""
                 <div style='color:#00ff41;font-family:JetBrains Mono;'>
-                名称: {result.get('name', '未知')}<br>
+                名称: {result.get('contract_name', result.get('name', '未知'))}<br>
                 编译器: {result.get('compiler', '未知')}
                 </div>
                 """, unsafe_allow_html=True)
@@ -578,6 +580,14 @@ if scan_btn and contract_address:
                 交易数: {result.get('tx_count', 0):,}
                 </div>
                 """, unsafe_allow_html=True)
+
+            if capability_coverage or degraded_flags:
+                st.markdown("### ⚙️ 执行能力")
+                meta_col1, meta_col2 = st.columns(2)
+                with meta_col1:
+                    st.caption(f"能力覆盖: {capability_coverage}")
+                with meta_col2:
+                    st.caption(f"降级标记: {degraded_flags or ['none']}")
                 
         except Exception as e:
             st.error(f"❌ 扫描失败: {str(e)}")
