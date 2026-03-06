@@ -107,21 +107,34 @@ class PoAAgent(AnalysisAgent):
     def _generate_foundry_security_test(self, finding: Dict[str, Any], contract_info: Dict[str, Any]) -> Optional[str]:
         rule_id = finding.get('rule_id', 'unknown')
         address = contract_info.get('address', '0x0000000000000000000000000000000000000000')
+        address_literal = address if isinstance(address, str) and address.startswith('0x') else '0x0000000000000000000000000000000000000000'
         contract_name = contract_info.get('name') or contract_info.get('contract_name') or 'TargetContract'
         title = ''.join(part.capitalize() for part in rule_id.replace('-', '_').split('_') if part) or 'Unknown'
-        comment = finding.get('description', 'Security reproduction test')
+        comment = finding.get('description', 'Security reproduction test').replace('"', '\\"')
 
         return f'''// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "forge-std/Test.sol";
+interface Vm {{
+    function createSelectFork(string calldata rpcUrl) external returns (uint256);
+}}
+
+abstract contract MinimalTest {{
+    Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    event log(string);
+
+    function assertTrue(bool condition, string memory reason) internal pure {{
+        if (!condition) revert(reason);
+    }}
+}}
 
 interface ITargetContract {{
     // TODO: 按 ABI 补充最小测试接口
 }}
 
-contract PoA_{title} is Test {{
-    address constant TARGET = {address!r};
+contract PoA_{title} is MinimalTest {{
+    address constant TARGET = {address_literal};
 
     function setUp() public {{
         vm.createSelectFork("https://bsc-dataseed.binance.org/");
@@ -138,6 +151,7 @@ contract PoA_{title} is Test {{
         // 3. 断言异常状态变化 / 权限绕过 / 不变量破坏
         // 4. 不输出攻击 payload，不进行资产提取逻辑
 
+        assertTrue(TARGET != address(0), "target address must not be zero");
         assertTrue(true, "security reproduction template generated");
     }}
 }}
