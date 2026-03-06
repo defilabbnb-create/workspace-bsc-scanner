@@ -1,0 +1,200 @@
+"""DApp 专项分析策略 - 根据类型动态切换审计重点"""
+import logging
+
+log = logging.getLogger(__name__)
+
+
+class DAppSpecialistAnalyzer:
+    """DApp 专项分析器 - 针对不同类型的深度审计"""
+    
+    # 专项审计策略
+    SPECIALIST_PROMPTS = {
+        'swap': """
+你是 DEX/Swap 协议安全专家。重点审计：
+
+1. **插针攻击防护**:
+   - 检查 skim, sync 等特殊函数
+   - 验证余额计算逻辑（balanceOf vs reserve）
+   - 确认是否有滑点保护
+
+2. **价格操纵**:
+   - 是否使用 Spot Price（易受闪电贷攻击）
+   - 是否有 TWAP 或预言机验证
+   - getReserves 调用后的价格计算
+
+3. **流动性提取**:
+   - removeLiquidity 权限控制
+   - 紧急提取函数（emergencyWithdraw）
+   - LP Token 铸造/销毁逻辑
+
+关键风险点：
+- ✓ 检查 swap 函数的 CEI 模式
+- ✓ 验证 K 值恒定公式
+- ✓ 确认手续费计算正确性
+""",
+        
+        'lending': """
+你是借贷协议安全专家。重点审计：
+
+1. **清算机制**:
+   - liquidate 函数的触发条件
+   - 清算奖励计算（是否过高导致恶意清算）
+   - 抵押率（collateral ratio）验证
+
+2. **预言机依赖**:
+   - 价格喂价来源（Chainlink, Band, 自建）
+   - 价格更新频率和新鲜度检查
+   - 是否可通过操纵预言机触发大规模清算
+
+3. **利率模型**:
+   - 借款利率计算公式
+   - 是否存在利率操纵漏洞
+   - 复利计算的精度问题
+
+关键风险点：
+- ✓ 检查 borrow/repay 的重入保护
+- ✓ 验证抵押品价值计算
+- ✓ 确认清算阈值合理性
+""",
+        
+        'bridge': """
+你是跨链桥安全专家。重点审计（高危）：
+
+1. **Mint 权限**:
+   - 谁能调用 mint 函数？
+   - 是否有多签验证？
+   - Mint 数量是否有上限？
+
+2. **多签验证**:
+   - 签名验证逻辑（ECDSA recover）
+   - 签名者数量和阈值
+   - 是否可绕过多签直接 mint
+
+3. **DELEGATECALL 风险**:
+   - 是否使用代理模式？
+   - 升级权限归属（单签 vs 多签）
+   - 存储槽冲突检查
+
+关键风险点：
+- ✓ 检查 lock/unlock 的资金流向
+- ✓ 验证跨链消息验证逻辑
+- ✓ 确认紧急暂停机制
+""",
+        
+        'staking': """
+你是质押挖矿安全专家。重点审计：
+
+1. **奖励计算**:
+   - 奖励分配公式（per block vs per second）
+   - 是否存在精度损失导致的奖励膨胀
+   - 奖励池余额检查
+
+2. **闪电贷攻击**:
+   - 是否可通过"闪电贷质押-提取"瞬间掏空池子
+   - stake/unstake 是否有时间锁
+   - 奖励快照机制
+
+3. **紧急提取**:
+   - emergencyWithdraw 是否绕过奖励计算
+   - 是否存在 Admin 可直接提取所有质押资产的后门
+
+关键风险点：
+- ✓ 检查 stake/unstake 的重入保护
+- ✓ 验证奖励计算的溢出保护
+- ✓ 确认质押资产的安全性
+""",
+        
+        'gamefi': """
+你是 GameFi/NFT 安全专家。重点审计：
+
+1. **随机数生成**:
+   - 是否使用可预测的随机源（block.timestamp, blockhash）
+   - 是否有 Chainlink VRF 或其他安全随机数方案
+
+2. **NFT 铸造**:
+   - mint 权限控制
+   - 铸造数量上限
+   - 白名单验证逻辑
+
+3. **游戏经济**:
+   - 代币产出/消耗平衡
+   - 是否存在无限刷币漏洞
+   - 交易手续费机制
+
+关键风险点：
+- ✓ 检查 mint/burn 的权限控制
+- ✓ 验证随机数不可预测性
+- ✓ 确认经济模型可持续性
+""",
+        
+        'custom_dapp': """
+你是通用 DApp 安全专家。进行全面审计：
+
+1. **权限控制**:
+   - onlyOwner, onlyRole 等 modifier
+   - 权限转移逻辑（transferOwnership）
+   - 多签保护
+
+2. **资金安全**:
+   - 所有涉及 msg.value 的函数
+   - withdraw, claim 等提取函数
+   - 紧急暂停机制
+
+3. **升级机制**:
+   - 是否使用代理模式
+   - 升级权限归属
+   - 存储槽冲突风险
+
+关键风险点：
+- ✓ 检查所有外部调用的重入保护
+- ✓ 验证所有权限控制逻辑
+- ✓ 确认资金流向的安全性
+""",
+    }
+    
+    def get_specialist_prompt(self, category: str, pseudocode: str, address: str) -> str:
+        """获取专项审计提示词"""
+        base_prompt = self.SPECIALIST_PROMPTS.get(category, self.SPECIALIST_PROMPTS['custom_dapp'])
+        
+        full_prompt = f"""合约地址: {address}
+合约类型: {category.upper()}
+
+{base_prompt}
+
+反编译代码:
+```
+{pseudocode[:4000]}
+```
+
+请按照上述审计重点进行深度分析，输出：
+1. 业务流程图（中文注释）
+2. 关键风险点列表
+3. 资金流向分析
+4. 安全建议
+
+要求：简洁专业，重点突出。
+"""
+        return full_prompt
+    
+    def analyze_by_category(self, category: str, pseudocode: str, address: str, model_client) -> dict:
+        """根据类型进行专项分析"""
+        if not model_client:
+            return {'error': 'Model client not initialized'}
+        
+        prompt = self.get_specialist_prompt(category, pseudocode, address)
+        
+        try:
+            response = model_client.chat(prompt, max_tokens=2500, temperature=0.3)
+            
+            return {
+                'category': category,
+                'specialist_analysis': response,
+                'address': address,
+            }
+        except Exception as e:
+            log.error(f"专项分析失败: {e}")
+            return {'error': str(e)}
+
+
+# 全局实例
+specialist = DAppSpecialistAnalyzer()

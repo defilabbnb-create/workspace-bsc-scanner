@@ -1,0 +1,1069 @@
+"""反编译器集成 - Panoramix/Heimdall + 122B 深度逆向 + PoA 自动生成"""
+import logging
+import subprocess
+import tempfile
+import json
+from pathlib import Path
+from typing import Optional, Dict, List
+from datetime import datetime
+
+log = logging.getLogger(__name__)
+
+
+class DecompilerEngine:
+    """反编译引擎 - 集成 Panoramix + Heimdall + PoA 自动生成"""
+    
+    def __init__(self, model_client=None, knowledge_base_path: str = "data/knowledge_base.json"):
+        self.model_client = model_client
+        self.cache: Dict[str, str] = {}
+        self.knowledge_base = self._load_knowledge_base(knowledge_base_path)
+        
+        # PoA 自动生成配置
+        self.poa_dir = Path("test/poa")
+        self.poa_dir.mkdir(parents=True, exist_ok=True)
+    
+    def _load_knowledge_base(self, path: str) -> Dict:
+        """加载漏洞知识库"""
+        kb_path = Path(path)
+        if kb_path.exists():
+            try:
+                return json.loads(kb_path.read_text(encoding='utf-8'))
+            except Exception as e:
+                log.warning(f"知识库加载失败: {e}")
+        return {"patterns": [], "vulnerabilities": [], "case_studies": []}
+    
+    def decompile_bytecode(self, bytecode: str, address: str = "") -> Optional[Dict]:
+        """全量反编译字节码（Panoramix + Heimdall）"""
+        cache_key = address or bytecode[:100]
+        if cache_key in self.cache:
+            log.info(f"使用缓存: {cache_key[:20]}...")
+            return json.loads(self.cache[cache_key])
+        
+        result = {
+            'address': address,
+            'bytecode_length': len(bytecode),
+            'decompilers': {},
+        }
+        
+        try:
+            # 1. Panoramix 反编译
+            panoramix_result = self._run_panoramix(bytecode)
+            if panoramix_result:
+                result['decompilers']['panoramix'] = {
+                    'success': True,
+                    'pseudocode': panoramix_result,
+                    'length': len(panoramix_result),
+                }
+            
+            # 2. Heimdall 反编译（备选）
+            heimdall_result = self._run_heimdall(bytecode)
+            if heimdall_result:
+                result['decompilers']['heimdall'] = {
+                    'success': True,
+                    'pseudocode': heimdall_result,
+                    'length': len(heimdall_result),
+                }
+            
+            # 3. 选择最佳结果
+            best_pseudocode = panoramix_result or heimdall_result
+            if best_pseudocode:
+                result['pseudocode'] = best_pseudocode
+                result['decompiled'] = True
+                
+                # 缓存结果
+                self.cache[cache_key] = json.dumps(result)
+                log.info(f"✅ 反编译成功: {len(best_pseudocode)} 字符")
+            else:
+                result['decompiled'] = False
+                result['error'] = '所有反编译器失败'
+            
+            return result
+            
+        except Exception as e:
+            log.error(f"反编译失败: {e}")
+            return {'decompiled': False, 'error': str(e)}
+    
+    def _run_panoramix(self, bytecode: str) -> Optional[str]:
+        """运行 Panoramix 反编译器"""
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.bin', delete=False) as f:
+                f.write(bytecode)
+                temp_path = f.name
+            
+            result = subprocess.run(
+                ['panoramix', temp_path],
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            
+            Path(temp_path).unlink(missing_ok=True)
+            
+            if result.returncode == 0:
+                return result.stdout
+            else:
+                log.debug(f"Panoramix 失败: {result.stderr}")
+                return None
+                
+        except FileNotFoundError:
+            log.debug("Panoramix 未安装")
+            return None
+        except subprocess.TimeoutExpired:
+            log.warning("Panoramix 超时")
+            return None
+        except Exception as e:
+            log.debug(f"Panoramix 错误: {e}")
+            return None
+    
+    def _run_heimdall(self, bytecode: str) -> Optional[str]:
+        """运行 Heimdall 反编译器"""
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.bin', delete=False) as f:
+                f.write(bytecode)
+                temp_path = f.name
+            
+            result = subprocess.run(
+                ['heimdall', 'decompile', temp_path],
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            
+            Path(temp_path).unlink(missing_ok=True)
+            
+            if result.returncode == 0:
+                return result.stdout
+            else:
+                log.debug(f"Heimdall 失败: {result.stderr}")
+                return None
+                
+        except FileNotFoundError:
+            log.debug("Heimdall 未安装")
+            return None
+        except subprocess.TimeoutExpired:
+            log.warning("Heimdall 超时")
+            return None
+        except Exception as e:
+            log.debug(f"Heimdall 错误: {e}")
+            return None
+    
+    def deep_semantic_analysis(self, pseudocode: str, address: str = "") -> Dict:
+        """深度语义还原 - 122B 分析 PUSH/POP/JUMP 逻辑"""
+        if not self.model_client:
+            log.warning("122B 客户端未初始化")
+            return {'error': 'Model client not initialized'}
+        
+        # 加载最新漏洞模式
+        vuln_patterns = self._get_vulnerability_patterns()
+        
+        prompt = f"""你是 EVM 逆向工程专家。深度分析以下反编译代码，识别核心业务逻辑和安全漏洞。
+
+合约地址: {address}
+
+反编译代码（PUSH/POP/JUMP 指令）:
+```
+{pseudocode[:8000]}
+```
+
+最新漏洞模式库:
+{vuln_patterns}
+
+任务 1: 深度语义还原
+分析所有 PUSH/POP/JUMP 逻辑，识别：
+
+1. 核心提现函数（Withdraw）:
+   - 函数签名（4 字节 selector）
+   - 权限检查（msg.sender == owner?）
+   - 资金流向（msg.value 去哪了？）
+   - 提现条件（require/assert）
+
+2. 质押函数（Stake/Deposit）:
+   - 入金逻辑
+   - 余额更新
+   - 奖励计算
+
+3. 管理员修改函数（Admin Functions）:
+   - transferOwnership
+   - setAdmin
+   - upgrade/upgradeToAndCall
+   - 是否有 Timelock 保护？
+
+任务 2: 漏洞提取
+对比最新漏洞库，检测：
+- 签名伪造（ecrecover 返回值检查）
+- 逻辑跳过（边界条件绕过）
+- 访问控制绕过（缺少 onlyOwner）
+- 整数溢出（算术运算无保护）
+- 重入攻击（外部调用后状态更新）
+- 价格操纵（使用 Spot Price）
+
+任务 3: 输出格式（JSON）
+{{
+  "core_functions": [
+    {{
+      "name": "withdraw",
+      "selector": "0x3ccfd60b",
+      "type": "提现",
+      "permission": "onlyOwner",
+      "risk_level": "critical",
+      "code_location": "LABEL_0x123",
+      "description": "管理员可无限制提取所有资金"
+    }}
+  ],
+  "vulnerabilities": [
+    {{
+      "type": "access_control_bypass",
+      "severity": "critical",
+      "location": "Line 45 / Opcode offset 0x2a3",
+      "description": "mint 函数缺少权限检查",
+      "impact": "攻击者可无限铸币",
+      "poc": "直接调用 mint(address,uint256)"
+    }}
+  ],
+  "fund_flow": {{
+    "deposit": "用户 → 合约",
+    "withdraw": "合约 → Admin（无多签）",
+    "risk": "单点故障，Admin 可卷款跑路"
+  }}
+}}
+
+要求：
+- 必须返回有效 JSON
+- 重点关注高危漏洞
+- 标注代码位置（行号或 Opcode 偏移量）
+- 使用中文描述业务逻辑
+"""
+        
+        try:
+            response = self.model_client.chat(prompt, max_tokens=3000, temperature=0.3)
+            
+            # 尝试解析 JSON
+            try:
+                analysis_json = self._extract_json(response)
+                return {
+                    'success': True,
+                    'analysis': analysis_json,
+                    'raw_response': response,
+                    'address': address,
+                }
+            except Exception as e:
+                log.warning(f"JSON 解析失败: {e}")
+                return {
+                    'success': False,
+                    'raw_response': response,
+                    'error': 'JSON parse failed',
+                }
+            
+        except Exception as e:
+            log.error(f"122B 分析失败: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    def _extract_json(self, text: str) -> Dict:
+        """从文本中提取 JSON"""
+        # 查找 JSON 代码块
+        if '```json' in text:
+            start = text.find('```json') + 7
+            end = text.find('```', start)
+            json_text = text[start:end].strip()
+        elif '```' in text:
+            start = text.find('```') + 3
+            end = text.find('```', start)
+            json_text = text[start:end].strip()
+        else:
+            # 尝试直接解析
+            json_text = text.strip()
+        
+        return json.loads(json_text)
+    
+    def _get_vulnerability_patterns(self) -> str:
+        """获取漏洞模式摘要"""
+        patterns = self.knowledge_base.get("patterns", [])
+        
+        if not patterns:
+            return "无漏洞模式库"
+        
+        summary = []
+        for p in patterns[:10]:  # 限制数量
+            summary.append(f"- {p.get('title', 'Unknown')} ({p.get('severity', 'unknown').upper()})")
+        
+        return "\n".join(summary)
+    
+    def extract_critical_functions(self, pseudocode: str) -> List[Dict]:
+        """提取关键函数（CALL/DELEGATECALL/SELFDESTRUCT）"""
+        critical_functions = []
+        
+        call_patterns = [
+            ('CALL', 'critical'),
+            ('DELEGATECALL', 'critical'),
+            ('STATICCALL', 'medium'),
+            ('CALLCODE', 'critical'),
+            ('SELFDESTRUCT', 'critical'),
+            ('SUICIDE', 'critical'),
+            ('msg.value', 'high'),
+        ]
+        
+        lines = pseudocode.split('\n')
+        for i, line in enumerate(lines):
+            for pattern, severity in call_patterns:
+                if pattern.lower() in line.lower():
+                    start = max(0, i - 5)
+                    end = min(len(lines), i + 10)
+                    context = '\n'.join(lines[start:end])
+                    
+                    critical_functions.append({
+                        'line': i + 1,
+                        'pattern': pattern,
+                        'severity': severity,
+                        'context': context,
+                    })
+                    break
+        
+        return critical_functions
+    
+    def reconstruct_logic(self, pseudocode: str) -> str:
+        """重组逻辑 - JUMP → if/else"""
+        reconstructed = pseudocode
+        
+        # 替换指令为高级语言
+        replacements = {
+            'JUMPI': 'if',
+            'JUMP': 'goto',
+            'PUSH': 'var',
+            'POP': 'discard',
+            'SLOAD': 'storage.load',
+            'SSTORE': 'storage.store',
+            'MLOAD': 'memory.load',
+            'MSTORE': 'memory.store',
+            'CALLER': 'msg.sender',
+            'CALLVALUE': 'msg.value',
+        }
+        
+        for old, new in replacements.items():
+            reconstructed = reconstructed.replace(old, new)
+        
+        return reconstructed
+    
+    def auto_generate_poa(self, vulnerability: Dict, contract_address: str, block_number: int = None) -> Optional[str]:
+        """自动生成 PoA 脚本（CRITICAL 风险触发）"""
+        if vulnerability.get('severity') != 'critical':
+            return None
+        
+        if not self.model_client:
+            log.warning("122B 客户端未初始化，跳过 PoA 生成")
+            return None
+        
+        log.info(f"🎯 检测到 CRITICAL 风险，自动生成 PoA: {vulnerability.get('type', 'unknown')}")
+        
+        # 构建 PoA 生成提示词
+        prompt = self._build_poa_prompt(vulnerability, contract_address, block_number)
+        
+        try:
+            # 调用 122B 深度推理
+            response = self.model_client.chat(
+                prompt,
+                max_tokens=4000,
+                temperature=0.3,
+                context_length=8000,
+            )
+            
+            # 提取 Solidity 代码
+            poa_code = self._extract_solidity_code(response)
+            
+            if not poa_code:
+                log.error("未能提取有效的 Solidity 代码")
+                return None
+            
+            # 保存 PoA 脚本
+            file_path = self._save_poa_script(contract_address, vulnerability, poa_code, block_number)
+            
+            log.info(f"✅ PoA 已生成: {file_path}")
+            
+            return str(file_path)
+            
+        except Exception as e:
+            log.error(f"PoA 生成失败: {e}")
+            return None
+    
+    def _build_poa_prompt(self, vulnerability: Dict, contract_address: str, block_number: int = None) -> str:
+        """构建 PoA 生成提示词（结合知识库案例）"""
+        vuln_type = vulnerability.get('type', 'unknown')
+        description = vulnerability.get('description', '')
+        location = vulnerability.get('location', 'Unknown')
+        impact = vulnerability.get('impact', '')
+        
+        # 从知识库获取相关案例
+        case_studies = self._get_relevant_cases(vuln_type)
+        
+        prompt = f"""你是智能合约安全专家和白帽黑客。请为以下 CRITICAL 漏洞生成完整的 PoA (Proof of Attack) 测试脚本。
+
+## 漏洞信息
+- 合约地址: {contract_address}
+- 漏洞类型: {vuln_type}
+- 严重程度: CRITICAL
+- 代码位置: {location}
+- 漏洞描述: {description}
+- 影响评估: {impact}
+{f'- 目标区块: {block_number}' if block_number else ''}
+
+## 知识库案例参考
+{case_studies}
+
+## 推理路径要求
+
+### 第一步：攻击者调用序列推演
+基于漏洞类型和知识库案例，推演出完整的攻击调用序列：
+1. 初始化攻击环境（资金、合约部署）
+2. 触发漏洞的具体函数调用
+3. 利用漏洞获取利益的步骤
+4. 资金归集和验证
+
+### 第二步：Foundry 脚本生成
+
+生成完整的 Foundry 测试脚本，必须包含：
+
+1. **vm.createSelectFork** - 锁定目标区块
+2. **deal** - 构造初始资金
+3. **attack()** - 核心攻击逻辑
+
+### 第三步：中文语义注释
+
+每个关键步骤必须包含详细的中文注释，例如：
+```solidity
+// 第一步：利用闪电贷注入初始流动性
+// 第二步：触发漏洞函数
+// 第三步：套利并归还闪电贷
+```
+
+## 输出格式
+
+生成完整的 Solidity 测试文件：
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+import "forge-std/Test.sol";
+import "forge-std/console.sol";
+
+contract PoA_{vuln_type} is Test {{
+    address constant TARGET = {contract_address};
+    address attacker;
+    
+    function setUp() public {{
+        // 第一步：Fork BSC 主网并锁定目标区块
+        vm.createSelectFork("https://bsc-dataseed.binance.org/"{f', {block_number}' if block_number else ''});
+        
+        // 第二步：设置攻击者并分配初始资金
+        attacker = address(0xDEAD);
+        vm.deal(attacker, 100 ether);
+        
+        console.log("=== PoA Setup ===");
+        console.log("Target:", TARGET);
+        console.log("Attacker:", attacker);
+    }}
+    
+    function testExploit() public {{
+        vm.startPrank(attacker);
+        
+        uint256 balanceBefore = attacker.balance;
+        console.log("Balance Before:", balanceBefore);
+        
+        // === 核心攻击逻辑 ===
+        attack();
+        
+        uint256 balanceAfter = attacker.balance;
+        console.log("Balance After:", balanceAfter);
+        
+        uint256 profit = balanceAfter - balanceBefore;
+        console.log("Profit:", profit);
+        
+        assertGt(profit, 0, "Attack failed");
+        
+        vm.stopPrank();
+    }}
+    
+    function attack() internal {{
+        // TODO: 实现具体攻击逻辑
+    }}
+}}
+```
+
+请生成完整的 PoA 代码。
+"""
+        
+        return prompt
+    
+    def _get_relevant_cases(self, vuln_type: str) -> str:
+        """从知识库获取相关案例"""
+        case_studies = self.knowledge_base.get("case_studies", [])
+        
+        relevant_cases = []
+        for case in case_studies:
+            if case.get('pattern_name') == vuln_type:
+                case_study = case.get('case_study', {})
+                relevant_cases.append(f"""
+案例: {case_study.get('project', 'Unknown')}
+损失: {case_study.get('loss', 'Unknown')}
+攻击手法: {case_study.get('exploit', 'Unknown')}
+修复方案: {case_study.get('fix', 'Unknown')}
+""")
+        
+        if relevant_cases:
+            return "\n".join(relevant_cases)
+        else:
+            return "暂无相关案例"
+    
+    def _extract_solidity_code(self, response: str) -> Optional[str]:
+        """从响应中提取 Solidity 代码"""
+        if '```solidity' in response:
+            start = response.find('```solidity') + 11
+            end = response.find('```', start)
+            return response[start:end].strip()
+        elif '```' in response:
+            start = response.find('```') + 3
+            end = response.find('```', start)
+            code = response[start:end].strip()
+            if 'pragma solidity' in code or 'contract' in code:
+                return code
+        
+        if 'pragma solidity' in response:
+            return response.strip()
+        
+        return None
+    
+    def _save_poa_script(self, contract_address: str, vulnerability: Dict, code: str, block_number: int = None) -> Path:
+        """保存 PoA 脚本到 test/poa/ 目录"""
+        filename = f"{contract_address}.t.sol"
+        file_path = self.poa_dir / filename
+        
+        # 添加元数据注释
+        metadata = f"""// PoA 自动生成 by 122B
+// 合约地址: {contract_address}
+// 漏洞类型: {vulnerability.get('type', 'unknown')}
+// 严重程度: {vulnerability.get('severity', 'unknown').upper()}
+// 生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+// 代码位置: {vulnerability.get('location', 'Unknown')}
+{f'// 目标区块: {block_number}' if block_number else ''}
+
+"""
+        
+        full_code = metadata + code
+        file_path.write_text(full_code, encoding='utf-8')
+        
+        # 保存 JSON 元数据
+        meta_path = file_path.with_suffix('.json')
+        meta_data = {
+            'contract_address': contract_address,
+            'vulnerability': vulnerability,
+            'generated_at': datetime.now().isoformat(),
+            'file_path': str(file_path),
+            'block_number': block_number,
+        }
+        meta_path.write_text(json.dumps(meta_data, indent=2, ensure_ascii=False), encoding='utf-8')
+        
+        return file_path
+
+
+class EnhancedDAppAnalyzer:
+    """增强版 DApp 分析器 - 全量逆向 + 深度语义 + 漏洞提取"""
+    
+    def __init__(self, classifier, decompiler):
+        self.classifier = classifier
+        self.decompiler = decompiler
+    
+    def analyze_dapp_full(self, address: str, bytecode: str, source_code: str = None) -> Dict:
+        """完整 DApp 分析流程"""
+        log.info(f"🔍 开始分析 DApp: {address[:16]}...")
+        
+        result = {
+            'address': address,
+            'is_opensource': bool(source_code),
+            'timestamp': __import__('datetime').datetime.now().isoformat(),
+        }
+        
+        # 1. 分类
+        classification = self.classifier.analyze_contract(address, bytecode)
+        result['category'] = classification['category']
+        result['category_desc'] = self.classifier.get_category_description(classification['category'])
+        
+        # 过滤标准 Token
+        if classification['should_filter']:
+            result['filtered'] = True
+            result['reason'] = '标准 Token，已过滤'
+            return result
+        
+        # 2. 开源 vs 未开源
+        if source_code:
+            result['analysis'] = self._analyze_opensource(source_code, address)
+        else:
+            result['analysis'] = self._analyze_closed_source_full(bytecode, address)
+        
+        # 3. 生成 Dashboard 展示数据
+        result['dashboard_data'] = self._generate_dashboard_data(result)
+        
+        return result
+    
+    def _analyze_opensource(self, source_code: str, address: str) -> Dict:
+        """分析开源 DApp"""
+        analysis = {
+            'type': 'opensource',
+            'vulnerabilities': [],
+        }
+        
+        # 检查 1: 重入攻击
+        if '.call{value:' in source_code or '.call(' in source_code:
+            analysis['vulnerabilities'].append({
+                'type': 'reentrancy',
+                'severity': 'critical',
+                'location': '源码中包含外部调用',
+                'description': '检测到外部调用，需检查 CEI 模式',
+                'impact': '可能导致重入攻击',
+            })
+        
+        # 检查 2: 价格操纵
+        if 'getReserves' in source_code or 'balanceOf(address(this))' in source_code:
+            analysis['vulnerabilities'].append({
+                'type': 'price_manipulation',
+                'severity': 'critical',
+                'location': '价格喂价逻辑',
+                'description': '使用 Spot Price，易受闪电贷攻击',
+                'impact': '攻击者可操纵价格获利',
+            })
+        
+        # 检查 3: 访问控制
+        if 'transferOwnership' in source_code:
+            has_timelock = 'timelock' in source_code.lower() or 'delay' in source_code.lower()
+            if not has_timelock:
+                analysis['vulnerabilities'].append({
+                    'type': 'access_control',
+                    'severity': 'high',
+                    'location': 'transferOwnership 函数',
+                    'description': '权限转移缺少 Timelock 保护',
+                    'impact': 'Admin 可立即转移权限',
+                })
+        
+        return analysis
+    
+    def _analyze_closed_source_full(self, bytecode: str, address: str) -> Dict:
+        """全量分析未开源 DApp"""
+        analysis = {
+            'type': 'closed_source',
+            'decompiled': False,
+            'vulnerabilities': [],
+            'core_functions': [],
+        }
+        
+        # 1. 全量反编译
+        decompile_result = self.decompiler.decompile_bytecode(bytecode, address)
+        
+        if not decompile_result or not decompile_result.get('decompiled'):
+            analysis['error'] = '反编译失败'
+            return analysis
+        
+        pseudocode = decompile_result.get('pseudocode', '')
+        analysis['decompiled'] = True
+        analysis['pseudocode_length'] = len(pseudocode)
+        analysis['decompilers_used'] = list(decompile_result.get('decompilers', {}).keys())
+        
+        # 2. 提取关键函数
+        critical_funcs = self.decompiler.extract_critical_functions(pseudocode)
+        analysis['critical_functions_count'] = len(critical_funcs)
+        analysis['critical_functions'] = critical_funcs[:10]  # 限制数量
+        
+        # 3. 深度语义还原（122B）
+        if self.decompiler.model_client:
+            log.info("🎓 调用 122B 进行深度语义分析...")
+            semantic_result = self.decompiler.deep_semantic_analysis(pseudocode, address)
+            
+            if semantic_result.get('success'):
+                ai_analysis = semantic_result.get('analysis', {})
+                
+                # 提取核心函数
+                analysis['core_functions'] = ai_analysis.get('core_functions', [])
+                
+                # 提取漏洞
+                analysis['vulnerabilities'] = ai_analysis.get('vulnerabilities', [])
+                
+                # 资金流向
+                analysis['fund_flow'] = ai_analysis.get('fund_flow', {})
+                
+                log.info(f"✅ 发现 {len(analysis['vulnerabilities'])} 个漏洞")
+                
+                # 🎯 自动生成 PoA（CRITICAL 风险触发）
+                analysis['poa_files'] = []
+                for vuln in analysis['vulnerabilities']:
+                    if vuln.get('severity') == 'critical':
+                        poa_file = self.decompiler.auto_generate_poa(
+                            vulnerability=vuln,
+                            contract_address=address,
+                            block_number=None  # 可从扫描上下文获取
+                        )
+                        if poa_file:
+                            analysis['poa_files'].append(poa_file)
+                            log.info(f"🎯 PoA 已生成: {poa_file}")
+            else:
+                analysis['ai_analysis_error'] = semantic_result.get('error', 'Unknown')
+        
+        # 4. 检查 DELEGATECALL
+        if 'DELEGATECALL' in pseudocode:
+            analysis['has_delegatecall'] = True
+            analysis['vulnerabilities'].append({
+                'type': 'delegatecall_risk',
+                'severity': 'critical',
+                'location': '字节码中检测到 DELEGATECALL',
+                'description': 'DApp 可能存在升级后门',
+                'impact': 'Admin 可通过 DELEGATECALL 执行任意代码',
+            })
+        
+        return analysis
+    
+    def _generate_dashboard_data(self, result: Dict) -> Dict:
+        """生成 Dashboard 展示数据"""
+        analysis = result.get('analysis', {})
+        vulnerabilities = analysis.get('vulnerabilities', [])
+        
+        # 按严重程度分类
+        vuln_by_severity = {
+            'critical': [],
+            'high': [],
+            'medium': [],
+            'low': [],
+        }
+        
+        for vuln in vulnerabilities:
+            severity = vuln.get('severity', 'medium')
+            vuln_by_severity[severity].append(vuln)
+        
+        # 生成展示数据
+        dashboard = {
+            'address': result['address'],
+            'category': result.get('category', 'unknown'),
+            'is_opensource': result['is_opensource'],
+            'total_vulnerabilities': len(vulnerabilities),
+            'critical_count': len(vuln_by_severity['critical']),
+            'high_count': len(vuln_by_severity['high']),
+            'medium_count': len(vuln_by_severity['medium']),
+            'low_count': len(vuln_by_severity['low']),
+            'vulnerabilities': [],
+        }
+        
+        # 格式化漏洞列表
+        for vuln in vulnerabilities:
+            dashboard['vulnerabilities'].append({
+                'type': vuln.get('type', 'unknown'),
+                'severity': vuln.get('severity', 'medium'),
+                'location': vuln.get('location', 'Unknown'),
+                'description': vuln.get('description', ''),
+                'impact': vuln.get('impact', ''),
+            })
+        
+        # 核心函数
+        core_functions = analysis.get('core_functions', [])
+        dashboard['core_functions'] = [
+            {
+                'name': f.get('name', 'unknown'),
+                'type': f.get('type', 'unknown'),
+                'permission': f.get('permission', 'public'),
+                'risk_level': f.get('risk_level', 'low'),
+                'location': f.get('code_location', 'Unknown'),
+            }
+            for f in core_functions
+        ]
+        
+        # PoA 文件路径
+        poa_files = analysis.get('poa_files', [])
+        dashboard['poa_files'] = poa_files
+        
+        return dashboard
+    
+    def auto_generate_poa(self, vulnerability: Dict, contract_address: str, block_number: int = None) -> Optional[str]:
+        """自动生成 PoA 脚本（CRITICAL 风险触发）"""
+        if vulnerability.get('severity') != 'critical':
+            return None
+        
+        if not self.model_client:
+            log.warning("122B 客户端未初始化，跳过 PoA 生成")
+            return None
+        
+        log.info(f"🎯 检测到 CRITICAL 风险，自动生成 PoA: {vulnerability.get('type', 'unknown')}")
+        
+        # 构建 PoA 生成提示词
+        prompt = self._build_poa_prompt(vulnerability, contract_address, block_number)
+        
+        try:
+            # 调用 122B 深度推理
+            response = self.model_client.chat(
+                prompt,
+                max_tokens=4000,
+                temperature=0.3,
+                context_length=8000,
+            )
+            
+            # 提取 Solidity 代码
+            poa_code = self._extract_solidity_code(response)
+            
+            if not poa_code:
+                log.error("未能提取有效的 Solidity 代码")
+                return None
+            
+            # 保存 PoA 脚本
+            file_path = self._save_poa_script(contract_address, vulnerability, poa_code, block_number)
+            
+            log.info(f"✅ PoA 已生成: {file_path}")
+            
+            return str(file_path)
+            
+        except Exception as e:
+            log.error(f"PoA 生成失败: {e}")
+            return None
+    
+    def _build_poa_prompt(self, vulnerability: Dict, contract_address: str, block_number: int = None) -> str:
+        """构建 PoA 生成提示词（结合知识库案例）"""
+        vuln_type = vulnerability.get('type', 'unknown')
+        description = vulnerability.get('description', '')
+        location = vulnerability.get('location', 'Unknown')
+        impact = vulnerability.get('impact', '')
+        
+        # 从知识库获取相关案例
+        case_studies = self._get_relevant_cases(vuln_type)
+        
+        prompt = f"""你是智能合约安全专家和白帽黑客。请为以下 CRITICAL 漏洞生成完整的 PoA (Proof of Attack) 测试脚本。
+
+## 漏洞信息
+- 合约地址: {contract_address}
+- 漏洞类型: {vuln_type}
+- 严重程度: CRITICAL
+- 代码位置: {location}
+- 漏洞描述: {description}
+- 影响评估: {impact}
+{f'- 目标区块: {block_number}' if block_number else ''}
+
+## 知识库案例参考
+{case_studies}
+
+## 推理路径要求
+
+### 第一步：攻击者调用序列推演
+基于漏洞类型和知识库案例，推演出完整的攻击调用序列：
+1. 初始化攻击环境（资金、合约部署）
+2. 触发漏洞的具体函数调用
+3. 利用漏洞获取利益的步骤
+4. 资金归集和验证
+
+### 第二步：Foundry 脚本生成
+
+生成完整的 Foundry 测试脚本，必须包含：
+
+1. **vm.createSelectFork** - 锁定目标区块
+   ```solidity
+   vm.createSelectFork("https://bsc-dataseed.binance.org/", {block_number or 'block.number'});
+   ```
+
+2. **deal** - 构造初始资金
+   ```solidity
+   vm.deal(attacker, 100 ether);
+   ```
+
+3. **attack()** - 核心攻击逻辑
+   包含完整的攻击步骤实现
+
+### 第三步：中文语义注释
+
+每个关键步骤必须包含详细的中文注释，格式如下：
+```solidity
+// 第一步：利用闪电贷注入初始流动性
+// 从 PancakeSwap 借入 1000 BNB
+// 目的：操纵价格喂价
+
+// 第二步：触发漏洞函数
+// 调用 mint() 函数绕过权限检查
+// 预期结果：获得大量代币
+
+// 第三步：套利并归还闪电贷
+// 在 DEX 上卖出代币获利
+// 归还闪电贷本金和手续费
+```
+
+## 输出格式
+
+生成完整的 Solidity 测试文件：
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+import "forge-std/Test.sol";
+import "forge-std/console.sol";
+
+/**
+ * @title PoA_{vuln_type}
+ * @notice 自动生成的漏洞利用脚本
+ * @dev 合约地址: {contract_address}
+ * @dev 漏洞类型: {vuln_type}
+ * @dev 生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+ */
+
+interface IVulnerableContract {{
+    // 根据漏洞类型定义必要的接口
+    // 例如：function mint(address to, uint256 amount) external;
+}}
+
+interface IPancakeRouter {{
+    function swapExactTokensForTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external returns (uint[] memory amounts);
+}}
+
+contract PoA_{vuln_type} is Test {{
+    // 目标合约
+    address constant TARGET = {contract_address};
+    
+    // PancakeSwap Router
+    address constant PANCAKE_ROUTER = 0x10ED43C718714eb63d5aA57B78B54704E256024E;
+    
+    // 攻击者地址
+    address attacker;
+    
+    function setUp() public {{
+        // 第一步：Fork BSC 主网并锁定目标区块
+        vm.createSelectFork("https://bsc-dataseed.binance.org/"{f', {block_number}' if block_number else ''});
+        
+        // 第二步：设置攻击者并分配初始资金
+        attacker = address(0xDEAD);
+        vm.deal(attacker, 100 ether);
+        
+        console.log("=== PoA Setup ===");
+        console.log("Target Contract:", TARGET);
+        console.log("Attacker:", attacker);
+        console.log("Block Number:", block.number);
+        console.log("Initial Balance:", attacker.balance);
+    }}
+    
+    function testExploit() public {{
+        vm.startPrank(attacker);
+        
+        uint256 balanceBefore = attacker.balance;
+        console.log("\\n=== Attack Start ===");
+        console.log("Balance Before:", balanceBefore);
+        
+        // === 核心攻击逻辑 ===
+        attack();
+        
+        uint256 balanceAfter = attacker.balance;
+        console.log("\\n=== Attack Complete ===");
+        console.log("Balance After:", balanceAfter);
+        
+        uint256 profit = balanceAfter - balanceBefore;
+        console.log("Profit:", profit);
+        
+        // 验证攻击成功
+        assertGt(profit, 0, "Attack failed: no profit");
+        
+        vm.stopPrank();
+    }}
+    
+    function attack() internal {{
+        // TODO: 实现具体攻击逻辑
+        // 根据漏洞类型和推理路径生成完整代码
+        
+        // 示例结构：
+        // 1. 获取闪电贷（如果需要）
+        // 2. 触发漏洞函数
+        // 3. 利用漏洞获取利益
+        // 4. 归还闪电贷（如果有）
+    }}
+}}
+```
+
+## 关键要求
+1. 代码必须可以直接运行: `forge test --match-contract PoA_{vuln_type} -vvv`
+2. 每个步骤必须有详细的中文注释
+3. 包含完整的 console.log 输出
+4. 使用真实的 BSC 主网数据
+5. 攻击逻辑必须具体可执行
+6. 所有地址使用 checksum 格式
+
+请生成完整的 PoA 代码。
+"""
+        
+        return prompt
+    
+    def _get_relevant_cases(self, vuln_type: str) -> str:
+        """从知识库获取相关案例"""
+        case_studies = self.knowledge_base.get("case_studies", [])
+        
+        relevant_cases = []
+        for case in case_studies:
+            if case.get('pattern_name') == vuln_type:
+                case_study = case.get('case_study', {})
+                relevant_cases.append(f"""
+案例: {case_study.get('project', 'Unknown')}
+损失: {case_study.get('loss', 'Unknown')}
+攻击手法: {case_study.get('exploit', 'Unknown')}
+修复方案: {case_study.get('fix', 'Unknown')}
+""")
+        
+        if relevant_cases:
+            return "\n".join(relevant_cases)
+        else:
+            return "暂无相关案例"
+    
+    def _extract_solidity_code(self, response: str) -> Optional[str]:
+        """从响应中提取 Solidity 代码"""
+        if '```solidity' in response:
+            start = response.find('```solidity') + 11
+            end = response.find('```', start)
+            return response[start:end].strip()
+        elif '```' in response:
+            start = response.find('```') + 3
+            end = response.find('```', start)
+            code = response[start:end].strip()
+            if 'pragma solidity' in code or 'contract' in code:
+                return code
+        
+        if 'pragma solidity' in response:
+            return response.strip()
+        
+        return None
+    
+    def _save_poa_script(self, contract_address: str, vulnerability: Dict, code: str, block_number: int = None) -> Path:
+        """保存 PoA 脚本到 test/poa/ 目录"""
+        # 生成文件名
+        vuln_type = vulnerability.get('type', 'unknown').replace('_', '-')
+        filename = f"{contract_address}.t.sol"
+        
+        file_path = self.poa_dir / filename
+        
+        # 添加元数据注释
+        metadata = f"""// PoA 自动生成 by 122B
+// 合约地址: {contract_address}
+// 漏洞类型: {vulnerability.get('type', 'unknown')}
+// 严重程度: {vulnerability.get('severity', 'unknown').upper()}
+// 生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+// 代码位置: {vulnerability.get('location', 'Unknown')}
+// 漏洞描述: {vulnerability.get('description', 'N/A')}
+{f'// 目标区块: {block_number}' if block_number else ''}
+
+"""
+        
+        full_code = metadata + code
+        
+        # 保存文件
+        file_path.write_text(full_code, encoding='utf-8')
+        
+        # 同时保存 JSON 元数据
+        meta_path = file_path.with_suffix('.json')
+        meta_data = {
+            'contract_address': contract_address,
+            'vulnerability': vulnerability,
+            'generated_at': datetime.now().isoformat(),
+            'file_path': str(file_path),
+            'block_number': block_number,
+        }
+        meta_path.write_text(json.dumps(meta_data, indent=2, ensure_ascii=False), encoding='utf-8')
+        
+        return file_path
