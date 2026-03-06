@@ -717,9 +717,9 @@ elif page == "📦 合约分类":
                     st.caption(f"余额: {balance:.6f} BNB")
                 
                 with col2:
-                    st.caption(f"区块: {item['first_seen_block']}")
+                    st.caption(f"区块: {contract['first_seen_block']}")
                     st.caption(f"状态: {status}")
-                    st.caption(f"发现时间: {item['observed_at']}")
+                    st.caption(f"发现时间: {contract['observed_at']}")
 
                 latest_scan = meta.get("latest_scan") or {}
                 if latest_scan:
