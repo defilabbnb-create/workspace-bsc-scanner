@@ -1,12 +1,44 @@
 venv/
 __pycache__/
 *.pyc
+.env
+*.log
+*.pid
+
+# runtime / local artifacts
+logs/
+runtime/
+reports/
+data/
+monitor.pid
+telegram_bot_122b.pid
+
+# python caches
+**/__pycache__/
+.pytest_cache/
+
+# databases and local state
 data/*.db
 data/*.json
 data/*.md
-.env
-finetune/raw/
+*.db-journal
 finetune/scraper.db
 finetune/training.db
-*.db-journal
-finetune/adapters/*.safetensors
+
+# fine-tune artifacts
+finetune/raw/
+finetune/cleaned/
+finetune/cleaned_filtered/
+finetune/datasets/
+finetune/dedup/
+finetune/dedup_index/
+finetune/diagnosis/
+finetune/logs/
+finetune/memory/
+finetune/models/
+finetune/sampled/
+finetune/training_logs/
+finetune/adapters/
+
+# local experiment outputs
+*.safetensors

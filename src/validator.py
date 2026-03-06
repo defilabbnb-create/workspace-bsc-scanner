@@ -18,20 +18,21 @@ class PoAValidator:
         self.anvil_process = None
         self.anvil_port = 8545
         self.max_retry = 2  # 最多重试2次
+        # 排序按当前机器的并发稳定性优先，而非单次最低延迟。
         self.rpc_candidates = [
-            'https://bnb.api.onfinality.io/public',
             'https://bsc-dataseed2.binance.org/',
+            'https://bsc.publicnode.com',
             'https://bsc-dataseed4.binance.org/',
+            'https://bnb.rpc.subquery.network/public',
             'https://bsc-dataseed.binance.org/',
             'https://bsc-dataseed3.binance.org/',
             'https://bsc-dataseed1.binance.org/',
-            'https://bnb.rpc.subquery.network/public',
-            'https://bsc.publicnode.com',
             'https://bsc-rpc.publicnode.com',
             'https://public-bsc-mainnet.fastnode.io',
             'https://public-bsc.nownodes.io',
             'https://binance.llamarpc.com',
             'https://bsc.drpc.org',
+            'https://bnb.api.onfinality.io/public',
         ]
         self.active_rpc_url = self.rpc_candidates[0]
 
@@ -134,10 +135,11 @@ class PoAValidator:
                         except:
                             continue
                 
-                # 查找测试结果
+                # 查找测试结果（兼容 Foundry 不同 JSON 结构）
                 for test_result in test_results:
-                    if 'test_results' in test_result:
-                        return self._parse_test_results(test_result)
+                    parsed = self._extract_foundry_test_results(test_result)
+                    if parsed is not None:
+                        return self._parse_test_results(parsed)
                 
                 # 如果没有找到结构化结果，解析文本输出
                 return self._parse_text_output(result.stdout, result.stderr)
@@ -153,6 +155,19 @@ class PoAValidator:
         except Exception as e:
             return False, {'error': str(e)}
     
+    def _extract_foundry_test_results(self, payload: Dict) -> Optional[Dict]:
+        """兼容不同 Foundry JSON 输出结构，提取包含 test_results 的节点"""
+        if not isinstance(payload, dict):
+            return None
+        if 'test_results' in payload:
+            return payload
+        for value in payload.values():
+            if isinstance(value, dict):
+                nested = self._extract_foundry_test_results(value)
+                if nested is not None:
+                    return nested
+        return None
+
     def _parse_test_results(self, test_result: Dict) -> Tuple[bool, Dict]:
         """解析 Forge 测试结果"""
         results = test_result.get('test_results', {})
