@@ -178,7 +178,6 @@ class EnhancedContractMonitor:
                 None,
                 monitor_context,
             )
-            self.db.update_observed_contract_scan_result(address, 'scanned', report)
             self._stats['scanned'] += 1
             log.info(f"✅ 优先扫描完成: {address[:16]}... risk={report.get('risk_score', 0)}")
         except Exception as e:

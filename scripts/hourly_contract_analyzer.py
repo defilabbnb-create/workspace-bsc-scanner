@@ -134,7 +134,7 @@ class HourlyContractAnalyzer:
         log.info(f"\n✅ 批次分析完成: {scanned_count}/{len(contracts)} 成功")
     
     def _mark_scanned(self, address: str, scan_result: dict, broad_category: str, subtype: str):
-        """标记为已扫描，并同步 latest_scan + 分类元数据。"""
+        """标记为已扫描，并补充分类元数据。"""
         self.db.update_observed_contract_scan_result(address, 'scanned', scan_result)
         with self.db._conn() as conn:
             row = conn.execute(

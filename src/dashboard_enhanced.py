@@ -492,7 +492,6 @@ elif page == "🔍 单个扫描":
             with st.spinner("扫描中..."):
                 try:
                     result = scanner.scan(address, use_ai=use_ai, save=True, network=network)
-                    db.update_observed_contract_scan_result(address.strip().lower(), "scanned", result)
                     s1, s2, s3 = st.columns(3)
                     s1.metric("风险分", result.get("risk_score", 0))
                     s2.metric("风险等级", result.get("risk_level", "UNKNOWN"))
@@ -657,7 +656,6 @@ elif page == "📦 合约分类":
                     if st.button("立即扫描", key=f"scan_{contract['address']}", width="stretch"):
                         try:
                             result = scanner.scan(contract["address"], use_ai=(meta.get("broad_category") == "dapp"), save=True)
-                            db.update_observed_contract_scan_result(contract["address"], "scanned", result)
                             st.success(f"扫描完成，风险分 {result.get('risk_score', 0)}")
                         except Exception as e:
                             st.error(f"扫描失败: {e}")
