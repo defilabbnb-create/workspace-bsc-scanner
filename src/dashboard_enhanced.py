@@ -196,10 +196,29 @@ with st.sidebar:
 
 
 def section(title: str, desc: str = "") -> None:
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
-    if desc:
-        st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
+    desc_block = f'<div class="section-desc">{desc}</div>' if desc else ""
+    st.markdown(
+        f'<div class="section-card"><div class="section-title">{title}</div>{desc_block}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def short_address(address: str | None, head: int = 10, tail: int = 6) -> str:
+    value = (address or "").strip()
+    if len(value) <= head + tail + 3:
+        return value or "-"
+    return f"{value[:head]}...{value[-tail:]}"
+
+
+def severity_icon(level: str | None) -> str:
+    mapping = {
+        "CRITICAL": "🔴",
+        "HIGH": "🟠",
+        "MEDIUM": "🟡",
+        "LOW": "🟢",
+        "SAFE": "🔵",
+    }
+    return mapping.get((level or "").upper(), "⚪")
 
 
 def hero(title: str, desc: str) -> None:
@@ -223,6 +242,7 @@ def status_badge(text: str) -> str:
 
 def render_contract_meta(item: dict) -> None:
     meta = item.get("metadata", {}) or {}
+    latest_scan = meta.get("latest_scan") or {}
     badges = [
         status_badge(meta.get("broad_category", "unknown")),
         status_badge(meta.get("subtype", "-")),
@@ -230,15 +250,16 @@ def render_contract_meta(item: dict) -> None:
         status_badge("开源" if item.get("is_opensource") else "未开源"),
     ]
     st.markdown("".join(badges), unsafe_allow_html=True)
-    col1, col2 = st.columns(2)
-    with col1:
-        st.caption(f"地址: {item.get('address', '')}")
+
+    top_left, top_right = st.columns(2)
+    with top_left:
+        st.caption(f"地址: {short_address(item.get('address'), 12, 8)}")
         st.caption(f"区块: {item.get('first_seen_block', '-')}")
         st.caption(f"余额: {safe_float_bnb(item.get('balance_wei')):.6f} BNB")
-    with col2:
+    with top_right:
         st.caption(f"发现时间: {item.get('observed_at', '-')}")
-        st.caption(f"priority: {meta.get('priority', 'NORMAL')}")
-        st.caption(f"lifecycle: {meta.get('lifecycle_state', '-')}")
+        st.caption(f"优先级: {meta.get('priority', 'NORMAL')}")
+        st.caption(f"生命周期: {meta.get('lifecycle_state', '-')}")
 
     recheck_next = meta.get("source_recheck_next_due_at")
     recheck_last = meta.get("source_recheck_last_checked_at")
@@ -249,36 +270,34 @@ def render_contract_meta(item: dict) -> None:
         r2.caption(f"上次回查: {recheck_last or '-'}")
         r3.caption(f"回查次数: {recheck_attempts if recheck_attempts is not None else 0}")
 
-    latest_scan = meta.get("latest_scan") or {}
     if latest_scan:
         c1, c2, c3 = st.columns(3)
         c1.metric("最新风险分", latest_scan.get("risk_score", 0))
         c2.metric("最新等级", latest_scan.get("risk_level", "UNKNOWN"))
         c3.metric("漏洞数", latest_scan.get("total_findings", 0))
         st.caption(
-            f"priority={latest_scan.get('priority_level', meta.get('priority', 'NORMAL'))} | "
-            f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))} | "
-            f"updated={latest_scan.get('updated_at', '-') }"
+            f"{severity_icon(latest_scan.get('risk_level'))} priority={latest_scan.get('priority_level', meta.get('priority', 'NORMAL'))} | "
+            f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}"
         )
         if latest_scan.get("contract_name") or meta.get("contract_name"):
-            st.caption(f"contract_name={latest_scan.get('contract_name') or meta.get('contract_name')}")
+            st.caption(f"合约名: {latest_scan.get('contract_name') or meta.get('contract_name')}")
         capability_coverage = latest_scan.get("capability_coverage") or {}
         if capability_coverage:
             st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
         degraded_flags = latest_scan.get("degraded_flags") or []
         if degraded_flags:
-            st.caption(f"degraded_flags={degraded_flags}")
+            st.caption(f"降级标记: {', '.join(map(str, degraded_flags))}")
         summary = latest_scan.get("summary") or {}
         if summary:
             st.caption(
-                "summary: "
-                f"critical={summary.get('critical', 0)} | "
-                f"high={summary.get('high', 0)} | "
-                f"medium={summary.get('medium', 0)} | "
-                f"low={summary.get('low', 0)}"
+                "漏洞摘要: "
+                f"C={summary.get('critical', 0)} | "
+                f"H={summary.get('high', 0)} | "
+                f"M={summary.get('medium', 0)} | "
+                f"L={summary.get('low', 0)}"
             )
         if latest_scan.get("priority_reason"):
-            st.caption(f"priority_reason={latest_scan.get('priority_reason')}")
+            st.caption(f"优先原因: {latest_scan.get('priority_reason')}")
 
 
 
@@ -419,13 +438,14 @@ if page == "🏠 仪表盘":
     leaderboard = db.get_leaderboard(limit=10)
     if leaderboard:
         df = pd.DataFrame(leaderboard)
-        df["地址"] = df["address"].fillna("").apply(lambda x: f"{x[:8]}...{x[-6:]}" if len(x) >= 14 else x)
+        df["地址"] = df["address"].fillna("").apply(lambda x: short_address(x, 8, 6))
         df["合约名"] = df["contract_name"] if "contract_name" in df.columns else pd.Series([""] * len(df), index=df.index)
-        st.dataframe(df[["地址", "合约名", "risk_score", "risk_level", "total_findings", "scan_time"]], width="stretch", hide_index=True)
+        df["风险"] = df.apply(lambda row: f"{severity_icon(row.get('risk_level'))} {row.get('risk_level', 'UNKNOWN')}", axis=1)
+        st.dataframe(df[["地址", "合约名", "risk_score", "风险", "total_findings", "scan_time"]], width="stretch", hide_index=True)
     else:
         st.info("📊 暂无扫描数据，开始第一次扫描吧")
 
-    section("最近扫描", "显示最新扫描记录及能力覆盖情况。")
+    section("最近扫描", "最新结果与回写状态。")
     recent_scans = db.get_recent_scans(limit=5)
     if recent_scans:
         for scan in recent_scans:
@@ -436,34 +456,41 @@ if page == "🏠 仪表盘":
             observed_meta = (observed_item or {}).get("metadata", {}) or {}
             latest_scan = observed_meta.get("latest_scan") or {}
             contract_name = latest_scan.get("contract_name") or observed_meta.get("contract_name") or scan.get("name", "Unknown")
-            addr_short = address_value[:10] + ("..." if len(address_value) > 10 else "")
-            with st.expander(f"{addr_short} | {contract_name} | 风险: {scan.get('risk_score', 0)}"):
-                st.caption(f"扫描时间: {scan.get('scanned_at', 'N/A')}")
-                if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
-                    st.caption(f"latest_scan_time: {latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
-                if observed_item:
-                    st.caption(
-                        f"observed_contracts: {observed_item.get('scan_status', '-')} | "
-                        f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
-                        f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
-                    )
+            risk_level = scan.get("risk_level", latest_scan.get("risk_level", "UNKNOWN"))
+            addr_short = short_address(address_value)
+            sync_text = "未同步"
+            if observed_item:
+                sync_text = (
+                    f"{observed_item.get('scan_status', '-')} · "
+                    f"{observed_meta.get('lifecycle_state', '-')} · "
+                    f"{latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
+                )
+            summary = latest_scan.get("summary") or {}
+            summary_text = (
+                f"C={summary.get('critical', 0)} / H={summary.get('high', 0)} / "
+                f"M={summary.get('medium', 0)} / L={summary.get('low', 0)}"
+            ) if summary else "无漏洞摘要"
+            with st.expander(f"{severity_icon(risk_level)} {addr_short} · {contract_name} · {scan.get('risk_score', 0)}分"):
+                top1, top2 = st.columns(2)
+                top1.metric("扫描时间", scan.get("scanned_at", "N/A"))
+                top2.metric("同步状态", "已同步" if observed_item else "未同步")
+                st.caption(f"状态: {sync_text}")
+                st.caption(f"摘要: {summary_text}")
+                detail_parts = []
                 capability_coverage = latest_scan.get("capability_coverage") or {}
                 if capability_coverage:
-                    st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
-                latest_summary = latest_scan.get("summary") or {}
-                if latest_summary:
-                    st.caption(
-                        "summary: "
-                        f"critical={latest_summary.get('critical', 0)} | "
-                        f"high={latest_summary.get('high', 0)} | "
-                        f"medium={latest_summary.get('medium', 0)} | "
-                        f"low={latest_summary.get('low', 0)}"
-                    )
+                    detail_parts.append(f"能力覆盖: {', '.join(capability_coverage.keys())}")
                 degraded_flags = latest_scan.get("degraded_flags") or []
                 if degraded_flags:
-                    st.caption(f"degraded_flags={degraded_flags}")
+                    detail_parts.append(f"降级标记: {', '.join(map(str, degraded_flags))}")
                 if latest_scan.get("priority_reason"):
-                    st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
+                    detail_parts.append(f"优先原因: {latest_scan.get('priority_reason')}")
+                if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
+                    detail_parts.append(f"latest_scan_time: {latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
+                if detail_parts:
+                    with st.expander("查看扩展字段"):
+                        for part in detail_parts:
+                            st.caption(part)
     else:
         st.info("🔍 暂无扫描记录，尝试扫描新合约")
 
@@ -475,56 +502,54 @@ elif page == "📡 实时采集":
     top_priority_contracts = db.get_top_priority_contracts(limit=10)
     recent = db.get_recent_observed_contracts(limit=12)
 
-    r1, r2, r3, r4 = st.columns(4)
-    r1.metric("总发现", obs_stats.get("total", 0))
-    r2.metric("待分析", obs_stats.get("pending", 0))
-    r3.metric("已扫描", obs_stats.get("scanned", 0))
+    row1 = st.columns(3)
+    row1[0].metric("总发现", obs_stats.get("total", 0))
+    row1[1].metric("待分析", obs_stats.get("pending", 0))
+    row1[2].metric("已扫描", obs_stats.get("scanned", 0))
+    row2 = st.columns(3)
     opensource_total = obs_stats.get("opensource", 0)
     total_observed = obs_stats.get("total", 0)
-    r4.metric("开源率", f"{opensource_total / max(1, total_observed) * 100:.1f}%")
-
-    l1, l2, l3 = st.columns(3)
-    l1.metric("Pending-Source", lifecycle_stats.get("pending_source", 0))
-    l2.metric("Source-Ready", lifecycle_stats.get("source_ready", 0))
-    l3.metric("TOP_PRIORITY", lifecycle_stats.get("top_priority", 0))
+    row2[0].metric("开源率", f"{opensource_total / max(1, total_observed) * 100:.1f}%")
+    row2[1].metric("Pending-Source", lifecycle_stats.get("pending_source", 0))
+    row2[2].metric("TOP_PRIORITY", lifecycle_stats.get("top_priority", 0))
 
     ready_count = lifecycle_stats.get("source_ready_unscanned", 0)
     scanned_count = lifecycle_stats.get("source_ready_scanned", 0)
     conversion_rate = (scanned_count / max(1, lifecycle_stats.get("source_ready", 0)) * 100) if lifecycle_stats.get("source_ready", 0) else 0.0
-    cv1, cv2, cv3 = st.columns(3)
-    cv1.metric("Source-Ready 待深扫", ready_count)
-    cv2.metric("已完成扫描", scanned_count)
-    cv3.metric("Ready→Scanned 转化", f"{conversion_rate:.1f}%")
+    st.caption(f"Source-Ready {lifecycle_stats.get('source_ready', 0)} · 待深扫 {ready_count} · 已完成 {scanned_count} · 转化 {conversion_rate:.1f}%")
 
     col1, col2 = st.columns(2)
     with col1:
-        section("回查队列", "未开源但已入库的合约，会进入源码回查生命周期。")
+        section("回查队列", "待源码回查。")
         if pending_source_contracts:
             for item in pending_source_contracts:
-                with st.expander(f"{item['address'][:10]}... | pending-source"):
+                with st.expander(f"{short_address(item.get('address'))} · pending-source"):
                     render_contract_meta(item)
                     meta = item.get("metadata", {}) or {}
                     schedule = meta.get("source_recheck_schedule", [])
-                    st.caption(f"剩余回查计划: {', '.join(schedule) if schedule else 'none'}")
-                    st.caption(f"下次回查时间: {meta.get('source_recheck_next_due_at', '-')}")
-                    st.caption(f"上次回查时间: {meta.get('source_recheck_last_checked_at', '-')}")
+                    extra = [
+                        f"计划 {', '.join(schedule)}" if schedule else "计划 none",
+                        f"下次 {meta.get('source_recheck_next_due_at', '-')}",
+                        f"上次 {meta.get('source_recheck_last_checked_at', '-')}",
+                    ]
+                    st.caption(" · ".join(extra))
         else:
             st.info("暂无 pending-source 合约")
     with col2:
-        section("高优先级合约", "高余额新合约会被标为 TOP_PRIORITY。")
+        section("高优先级合约", "优先深扫。")
         if top_priority_contracts:
             for item in top_priority_contracts:
-                with st.expander(f"{item['address'][:10]}... | TOP_PRIORITY"):
+                with st.expander(f"⭐ {short_address(item.get('address'))} · TOP_PRIORITY"):
                     render_contract_meta(item)
                     st.caption(f"原因: {(item.get('metadata', {}) or {}).get('priority_reason', '-')}")
-                    st.caption(f"monitor_context: {(item.get('metadata', {}) or {}).get('monitor_context', {})}")
         else:
             st.info("暂无 TOP_PRIORITY 合约")
 
-    section("最近发现", "展示最新入库的合约，便于快速定位当前卡在哪个阶段。")
+    section("最近发现", "最新入库合约。")
     if recent:
         for item in recent:
-            with st.expander(f"{item['address'][:10]}... | {(item.get('metadata', {}) or {}).get('broad_category', 'unknown')} | {item['scan_status']}"):
+            category = (item.get('metadata', {}) or {}).get('broad_category', 'unknown')
+            with st.expander(f"{short_address(item.get('address'))} · {category} · {item.get('scan_status', '-')}"):
                 render_contract_meta(item)
     else:
         st.info("暂无新合约")
@@ -533,44 +558,52 @@ elif page == "📡 实时采集":
         item for item in recent
         if ((item.get("metadata", {}) or {}).get("lifecycle_state") == "source-ready")
     ]
-    section("Source-Ready → Scanned 转化观察", "帮助判断 source-ready 是否在及时进入深扫/回写。")
+    section("Source-Ready 转化", "观察是否及时深扫。")
     if source_ready_items:
         for item in source_ready_items[:8]:
             meta = item.get("metadata", {}) or {}
             latest_scan = meta.get("latest_scan") or {}
             state = "已扫描" if item.get("scan_status") == "scanned" else "待深扫"
-            st.caption(
-                f"• {item['address'][:10]}... | {meta.get('broad_category', 'unknown')} | "
-                f"{state} | priority={meta.get('priority', 'NORMAL')} | "
-                f"risk={latest_scan.get('risk_score', '-') if latest_scan else '-'} | "
-                f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-')) if latest_scan else '-'}"
-            )
-            if latest_scan.get("contract_name") or meta.get("contract_name"):
-                st.caption(f"  contract_name={latest_scan.get('contract_name') or meta.get('contract_name')}")
-            capability_coverage = latest_scan.get("capability_coverage") or {}
-            if capability_coverage:
-                st.caption(f"  能力覆盖: {', '.join(capability_coverage.keys())}")
-            degraded_flags = latest_scan.get("degraded_flags") or []
-            if degraded_flags:
-                st.caption(f"  degraded_flags={degraded_flags}")
             summary = latest_scan.get("summary") or {}
-            if summary:
+            summary_text = (
+                f"C={summary.get('critical', 0)} / H={summary.get('high', 0)} / "
+                f"M={summary.get('medium', 0)} / L={summary.get('low', 0)}"
+            ) if summary else "无漏洞摘要"
+            title = (
+                f"{short_address(item.get('address'))} · {meta.get('broad_category', 'unknown')} · "
+                f"{state} · {latest_scan.get('risk_score', '-') if latest_scan else '-'}分"
+            )
+            with st.expander(title):
                 st.caption(
-                    f"  summary: critical={summary.get('critical', 0)} | high={summary.get('high', 0)} | "
-                    f"medium={summary.get('medium', 0)} | low={summary.get('low', 0)}"
+                    f"优先级 {meta.get('priority', 'NORMAL')} · "
+                    f"scan_time {latest_scan.get('scan_time', latest_scan.get('timestamp', '-')) if latest_scan else '-'}"
                 )
-            if latest_scan.get("priority_reason"):
-                st.caption(f"  priority_reason={latest_scan.get('priority_reason')}")
+                st.caption(f"摘要: {summary_text}")
+                detail_parts = []
+                if latest_scan.get("contract_name") or meta.get("contract_name"):
+                    detail_parts.append(f"合约名 {latest_scan.get('contract_name') or meta.get('contract_name')}")
+                capability_coverage = latest_scan.get("capability_coverage") or {}
+                if capability_coverage:
+                    detail_parts.append(f"能力覆盖 {', '.join(capability_coverage.keys())}")
+                degraded_flags = latest_scan.get("degraded_flags") or []
+                if degraded_flags:
+                    detail_parts.append(f"降级 {', '.join(map(str, degraded_flags))}")
+                if latest_scan.get("priority_reason"):
+                    detail_parts.append(f"原因 {latest_scan.get('priority_reason')}")
+                if detail_parts:
+                    with st.expander("查看扩展字段"):
+                        for part in detail_parts:
+                            st.caption(part)
     else:
         st.caption("最近记录中暂无 source-ready 项")
 
 elif page == "⏱️ 批次分析":
     hero("小时批次分析", "分类队列 + 一键触发批次分析；减少日志噪音，突出可执行操作。")
-    obs_stats = db.get_observed_contracts_stats()
+    obs_stats = db.get_observed_contracts_stats() or {}
     pending_source_contracts = db.get_pending_source_contracts(limit=8)
 
     a1, a2, a3, a4 = st.columns(4)
-    a1.metric("待分析总数", obs_stats["pending"])
+    a1.metric("待分析总数", obs_stats.get("pending", 0))
     a2.metric("Token", obs_stats.get("by_category", {}).get("token", 0))
     a3.metric("DApp", obs_stats.get("by_category", {}).get("dapp", 0))
     a4.metric("Other", obs_stats.get("by_category", {}).get("other", 0))
@@ -659,6 +692,7 @@ elif page == "🗃️ 历史采集":
     with c3:
         min_value = st.number_input("最小价值(BNB)", min_value=0.0, value=0.0, step=0.1)
 
+    st.caption("点击按钮后将显示执行日志；失败时可展开查看错误详情。")
     left, right = st.columns(2)
     with left:
         if st.button("启动历史索引", type="primary", width="stretch"):
@@ -669,11 +703,16 @@ elif page == "🗃️ 历史采集":
                 "--end-date", end_date.strftime("%Y-%m-%d"),
                 "--min-value", str(min_value),
             ], timeout=1800)
+            lines = output.splitlines() if output else []
             if ok:
                 st.success("历史索引完成")
             else:
                 st.error("历史索引失败")
-            st.text_area("索引输出", output, height=280)
+                if lines:
+                    with st.expander("查看错误详情"):
+                        st.code("\n".join(lines[-3:]) if len(lines) > 3 else output)
+            st.caption(f"输出行数: {len(lines)}")
+            st.text_area("索引输出", output, height=400)
     with right:
         scan_limit = st.number_input("历史扫描数量", min_value=1, value=100, step=50)
         if st.button("启动历史扫描", width="stretch"):
@@ -683,11 +722,16 @@ elif page == "🗃️ 历史采集":
                 "--limit", str(scan_limit),
                 "--min-value", str(min_value),
             ], timeout=1800)
+            lines = output.splitlines() if output else []
             if ok:
                 st.success("历史扫描完成")
             else:
                 st.error("历史扫描失败")
-            st.text_area("扫描输出", output, height=280)
+                if lines:
+                    with st.expander("查看错误详情"):
+                        st.code("\n".join(lines[-3:]) if len(lines) > 3 else output)
+            st.caption(f"输出行数: {len(lines)}")
+            st.text_area("扫描输出", output, height=400)
 
 elif page == "📋 批量扫描":
     hero("批量扫描", "保持批处理能力，但收敛信息密度，突出进度与结果。")
@@ -701,30 +745,35 @@ elif page == "📋 批量扫描":
         temp_file = Path("temp") / uploaded_file.name
         temp_file.parent.mkdir(exist_ok=True)
         temp_file.write_bytes(uploaded_file.getbuffer())
-        preview = temp_file.read_text(errors="ignore").splitlines()[:10]
-        st.text_area("文件预览", "\n".join(preview), height=140)
+        preview_lines = temp_file.read_text(errors="ignore").splitlines()
+        preview = preview_lines[:10]
+        st.caption(f"共 {len(preview_lines)} 行，预览前 {len(preview)} 行")
+        st.text_area("文件预览", "\n".join(preview), height=200)
 
         if st.button("开始批量扫描", type="primary", width="stretch"):
             progress_bar = st.progress(0)
             status_text = st.empty()
-            metric_cols = st.columns(4)
+            metric_row_1 = st.columns(2)
+            metric_row_2 = st.columns(2)
 
             def update_progress(progress: ScanProgress):
                 progress_bar.progress(progress.progress_percent / 100)
-                status_text.text(
-                    f"进度: {progress.completed}/{progress.total} | 高危: {progress.critical_risk} | 失败: {progress.failed} | ETA: {progress.eta_seconds:.0f}s"
+                status_text.markdown(
+                    f"进度 {progress.completed}/{progress.total}  \\n"
+                    f"ETA {progress.eta_seconds:.0f}s · 高危 {progress.critical_risk} · 失败 {progress.failed}"
                 )
-                metric_cols[0].metric("已完成", progress.completed)
-                metric_cols[1].metric("高危", progress.critical_risk)
-                metric_cols[2].metric("中危", progress.high_risk)
-                metric_cols[3].metric("失败", progress.failed)
+                metric_row_1[0].metric("已完成", progress.completed)
+                metric_row_1[1].metric("高危", progress.critical_risk)
+                metric_row_2[0].metric("中危", progress.high_risk)
+                metric_row_2[1].metric("失败", progress.failed)
 
             batch_scanner.max_workers = max_workers
             batch_scanner.add_progress_callback(update_progress)
             try:
                 summary = batch_scanner.scan_from_file(str(temp_file), use_ai=use_ai, resume=resume)
                 st.success("批量扫描完成")
-                s1, s2, s3, s4 = st.columns(4)
+                s1, s2 = st.columns(2)
+                s3, s4 = st.columns(2)
                 s1.metric("总数", summary["total"])
                 s2.metric("成功", summary["successful"])
                 s3.metric("严重风险", summary["critical_risk"])
@@ -741,38 +790,54 @@ elif page == "📊 扫描历史":
         observed_meta = (observed_item or {}).get("metadata", {}) or {}
         latest_scan = observed_meta.get("latest_scan") or {}
         if history:
-            for record in history:
-                with st.expander(f"扫描 #{record['id']} | {record['scan_time']}"):
-                    h1, h2, h3 = st.columns(3)
-                    h1.metric("风险分", record["risk_score"])
-                    h2.metric("风险等级", record["risk_level"])
-                    h3.metric("漏洞数", record["total_findings"])
-                    current_summary = latest_scan.get("summary") or record.get("summary") or {}
-                    if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
-                        st.caption(f"latest_scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
-                    if current_summary:
-                        st.caption(
-                            f"summary: critical={current_summary.get('critical', 0)} | high={current_summary.get('high', 0)} | "
-                            f"medium={current_summary.get('medium', 0)} | low={current_summary.get('low', 0)}"
-                        )
-                    if observed_item:
-                        st.caption(
-                            f"observed_contracts 已同步 | status={observed_item.get('scan_status', '-')} | "
-                            f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
-                            f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
-                        )
-                        if latest_scan.get("contract_name") or observed_meta.get("contract_name"):
-                            st.caption(f"contract_name={latest_scan.get('contract_name') or observed_meta.get('contract_name')}")
-                        capability_coverage = latest_scan.get("capability_coverage") or {}
-                        if capability_coverage:
-                            st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
-                        degraded_flags = latest_scan.get("degraded_flags") or []
-                        if degraded_flags:
-                            st.caption(f"degraded_flags={degraded_flags}")
-                        if latest_scan.get("priority_reason"):
-                            st.caption(f"priority_reason={latest_scan.get('priority_reason')}")
+            for record in history[:5]:
+                risk_score = record.get("risk_score", 0)
+                risk_level = record.get("risk_level", "UNKNOWN")
+                total_findings = record.get("total_findings", 0)
+                current_summary = latest_scan.get("summary") or record.get("summary") or {}
+                summary_text = (
+                    f"C={current_summary.get('critical', 0)} / "
+                    f"H={current_summary.get('high', 0)} / "
+                    f"M={current_summary.get('medium', 0)} / "
+                    f"L={current_summary.get('low', 0)}"
+                ) if current_summary else "无漏洞摘要"
+                sync_text = "未同步 observed_contracts"
+                if observed_item:
+                    sync_text = (
+                        f"状态 {observed_item.get('scan_status', '-')} · "
+                        f"生命周期 {observed_meta.get('lifecycle_state', '-')} · "
+                        f"优先级 {latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
+                    )
+                with st.expander(
+                    f"{severity_icon(risk_level)} #{record.get('id', '-')} · {record.get('scan_time', '-')} · {risk_score}分"
+                ):
+                    h1, h2 = st.columns(2)
+                    h3, h4 = st.columns(2)
+                    h1.metric("风险分", risk_score)
+                    h2.metric("风险等级", risk_level)
+                    h3.metric("漏洞数", total_findings)
+                    h4.metric("同步状态", "已同步" if observed_item else "未同步")
+                    st.caption(f"摘要: {summary_text}")
+                    st.caption(sync_text)
+                    detail_parts = []
+                    if latest_scan.get("contract_name") or observed_meta.get("contract_name"):
+                        detail_parts.append(f"合约名 {latest_scan.get('contract_name') or observed_meta.get('contract_name')}")
+                    capability_coverage = latest_scan.get("capability_coverage") or {}
+                    if capability_coverage:
+                        detail_parts.append(f"能力 {', '.join(capability_coverage.keys())}")
+                    degraded_flags = latest_scan.get("degraded_flags") or []
+                    if degraded_flags:
+                        detail_parts.append(f"降级 {', '.join(map(str, degraded_flags))}")
+                    if latest_scan.get("priority_reason"):
+                        detail_parts.append(f"原因 {latest_scan.get('priority_reason')}")
+                    if detail_parts:
+                        with st.expander("查看扩展字段"):
+                            for part in detail_parts:
+                                st.caption(part)
+            if len(history) > 5:
+                st.caption(f"仅展示最近 5 条记录，剩余 {len(history) - 5} 条可后续继续收敛展示。")
         else:
-            st.info("未找到扫描记录")
+            st.info("📭 未找到该地址的扫描记录，可前往「🔍 单个扫描」页面扫描")
     else:
         leaderboard = db.get_leaderboard(limit=20)
         if leaderboard:
@@ -794,22 +859,27 @@ elif page == "📦 合约分类":
     m3.metric("Other", obs_stats.get("by_category", {}).get("other", 0))
 
     contracts = db.get_contracts_by_category(category_filter, 100) if category_filter != "全部" else db.get_recent_observed_contracts(100)
+    contracts = contracts or []
     if opensource_filter != "全部":
         want_open = opensource_filter == "开源"
-        contracts = [c for c in contracts if bool(c["is_opensource"]) is want_open]
+        contracts = [c for c in contracts if bool(c.get("is_opensource", 0)) is want_open]
     if status_filter != "全部":
-        contracts = [c for c in contracts if c["scan_status"] == status_filter]
+        contracts = [c for c in contracts if c.get("scan_status") == status_filter]
 
     st.caption(f"当前筛选结果: {len(contracts)} 个")
     if contracts:
         for contract in contracts[:50]:
-            with st.expander(f"{contract['address'][:10]}... | {(contract.get('metadata', {}) or {}).get('broad_category', 'unknown')} | {contract['scan_status']}"):
+            contract_address = (contract or {}).get("address", "")
+            if not contract_address:
+                continue
+            contract_meta = (contract.get("metadata", {}) or {})
+            contract_status = contract.get("scan_status", "-")
+            with st.expander(f"{short_address(contract_address)} · {contract_meta.get('broad_category', 'unknown')} · {contract_status}"):
                 render_contract_meta(contract)
-                meta = contract.get("metadata", {}) or {}
-                if contract["scan_status"] == "collected":
-                    if st.button("立即扫描", key=f"scan_{contract['address']}", width="stretch"):
+                if contract_status == "collected":
+                    if st.button("立即扫描", key=f"scan_{contract_address}", width="stretch"):
                         try:
-                            result = scanner.scan(contract["address"], use_ai=(meta.get("broad_category") == "dapp"), save=True)
+                            result = scanner.scan(contract_address, use_ai=(contract_meta.get("broad_category") == "dapp"), save=True)
                             st.success(f"扫描完成，风险分 {result.get('risk_score', 0)}")
                         except Exception as e:
                             st.error(f"扫描失败: {e}")
