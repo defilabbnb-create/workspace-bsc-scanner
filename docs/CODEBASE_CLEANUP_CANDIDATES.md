@@ -169,6 +169,39 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `integrate_monitor_optimizations.py`
 - `integrate_optimizations.py`
 
+## P2A: near-stale shadow chain
+
+- 入口仍在：`start_shadow_scanner.py`
+- 测试仍在：`test_shadow_system.py`
+- 实现缺失：`src/shadow_scanner.py`、`src/audit_report.py`
+- 判断：该链路当前属于“入口/测试残留，但实现已缺失”的近失效子链，应优先从主链 cleanup 视野中隔离。
+
+## P2B: root test migration candidates
+
+- shadow
+  - `test_shadow_system.py`
+- redteam / attack
+  - `test_attack_demo.py`
+  - `test_dapp_attack_demo.py`
+  - `test_e2e_redteam.py`
+- demo / experimental
+  - `test_automation.py`
+  - `test_full_automation.py`
+  - `test_high_risk_demo.py`
+  - `test_mlx_performance.py`
+  - `test_visual_evolution.py`
+- analysis / poa / misc
+  - `test_dapp_system.py`
+  - `test_e2e_simplified.py`
+  - `test_enhanced_analyzer.py`
+  - `test_enhanced_monitor.py`
+  - `test_hybrid_kb.py`
+  - `test_kb_v2.py`
+  - `test_poa_generator.py`
+  - `test_poa_integration.py`
+  - `test_production_upgrade.py`
+  - `test_proxy_analysis.py`
+
 ## P2: referenced but non-core review list
 
 > 已复核：本节存在一批**历史失效引用**，不应直接视为当前活跃依赖。
