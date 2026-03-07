@@ -647,3 +647,33 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 确认新路径存在、root 旧路径消失
 - 只对当前移动文件做 `py_compile`
 - staging 区仅允许当前 redteam 文件
+
+## Final execution checklist (docs-only)
+
+1. 确认目标文件已进入 `wave1 / wave2 / wave3 / defer / hold` 执行图
+2. 确认 `tracked / untracked` 状态；tracked 项不得混入 untracked 迁移流
+3. 确认目标目录策略与父目录是否存在
+4. 确认本次只处理单文件或单家族
+5. 迁移前执行 `grep` 检查 root-level 文本引用
+6. 执行移动命令
+7. 迁移后仅做最小验证（`py_compile` / focused grep）
+8. `git add` 仅加入当前目标文件
+9. `git diff --cached` 复核 staging 区
+10. 使用 wave 对应提交信息单独提交
+11. 预留立即回退命令；若前一 wave 失败，后一 wave 不得启动
+
+### wave commit messages
+- wave1: `chore: relocate mlx performance bench script`
+- wave2a: `chore: relocate assistant automation residue`
+- wave2b: `chore: relocate full automation residue`
+- wave3: `chore: relocate dapp attack demo residue`
+
+### dir creation map
+- wave1: `scripts/benchmarks/mlx`
+- wave2: `legacy/experiments/assistant_automation`
+- wave3: `legacy/redteam`
+
+### guardrails
+- `test_visual_evolution.py` 继续 defer，先完成 telegram/async side-effect 审查
+- `test_e2e_simplified.py` 继续 hold，必须走独立 tracked review 流
+- 不要把 docs 变更与真实文件迁移提交混在同一个执行提交中，除非明确要这么做
