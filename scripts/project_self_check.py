@@ -90,6 +90,15 @@ def check_focus_audit() -> bool:
     return passed
 
 
+def check_ops_tooling() -> bool:
+    code, output = run([str(PYTHON), "scripts/project_ops_check.py"])
+    passed = code == 0 and "OPS_TOOLING_OK" in output
+    print("[ops-tooling]", "PASS" if passed else "FAIL")
+    for line in output.splitlines()[-16:]:
+        print("   ", line)
+    return passed
+
+
 if __name__ == "__main__":
     checks = {
         "py_compile": check_py_compile(),
@@ -97,6 +106,7 @@ if __name__ == "__main__":
         "schema_grep": check_schema_grep(),
         "integration": check_integration(),
         "focus_audit": check_focus_audit(),
+        "ops_tooling": check_ops_tooling(),
     }
     print("\n[summary]")
     for name, ok in checks.items():
