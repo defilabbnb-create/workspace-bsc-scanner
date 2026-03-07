@@ -1,0 +1,310 @@
+# Codebase Cleanup Candidates
+
+Generated automatically to support phased cleanup before deep repo-wide self-check.
+
+## Keep: core path
+
+- `pages/batch_import.py`
+- `pages/batch_scan.py`
+- `scripts/hourly_contract_analyzer.py`
+- `scripts/project_focus_audit.py`
+- `scripts/project_self_check.py`
+- `src/agents/ai_agent.py`
+- `src/agents/bytecode_agent.py`
+- `src/agents/dapp_agent.py`
+- `src/agents/planning_agent.py`
+- `src/agents/poa_agent.py`
+- `src/agents/static_agent.py`
+- `src/agents/synthesis_agent.py`
+- `src/dapp_classifier.py`
+- `src/dashboard.py`
+- `src/dashboard_enhanced.py`
+- `src/db.py`
+- `src/historical_scanner.py`
+- `src/monitor.py`
+- `src/networks.py`
+- `src/orchestrator/master_orchestrator.py`
+- `src/scanner.py`
+
+## P0: direct cleanup / move-out candidates
+
+
+## P0: legacy UI candidates (review then isolate)
+
+- 已核对：`src/attack_dashboard.py` / `src/professional_dashboard.py` / `src/offensive_monitor.py` 当前已不存在
+- 结论：这部分候选清单已过期，无需继续清理
+
+## P1: offensive / off-mainline candidates (isolate from main audits)
+
+- `src/offensive/attack_reporter.py` — refs: 6
+- `src/offensive/bytecode_analyzer.py` — refs: 0
+- `src/offensive/exploit_generator.py` — refs: 6
+- `src/offensive/frontrunning_bot.py` — refs: 0
+- `src/offensive/fund_pool_detector.py` — refs: 6
+- `src/offensive/multi_contract_analyzer.py` — refs: 6
+- `src/offensive/poc_tester.py` — refs: 2
+- `src/offensive_monitor.py` — refs: 1
+- `src/telegram_sniper.py` — refs: 2
+
+## P1: zero-reference candidates (review before delete)
+
+- `analyze_datasets.py`
+- `auto_code_executor.py`
+- `auto_code_executor_cached.py`
+- `bot_service.py`
+- `bot_service_122b.py`
+- `bot_service_code.py`
+- `expand_vulnerability_db.py`
+- `finetune/collect_examples.py`
+- `finetune/continuous_scraper.py`
+- `finetune/data/plan_b/sharegpt/shareGPT/change_info.py`
+- `finetune/data/plan_b/sharegpt/shareGPT/check_jsonl_dataset.py`
+- `finetune/data/plan_b/sharegpt/shareGPT/filter_continue.py`
+- `finetune/data/plan_b/sharegpt/shareGPT/filter_data.py`
+- `finetune/data/plan_b/sharegpt/shareGPT/to_jsonl_dataset.py`
+- `finetune/data/plan_b/sharegpt/sharegpt_jsonl/tools/change_info.py`
+- `finetune/data/plan_b/sharegpt/sharegpt_jsonl/tools/check_jsonl.py`
+- `finetune/data/plan_b/sharegpt/sharegpt_jsonl/tools/convert_firefly_data_to_sharegpt.py`
+- `finetune/download_fc_datasets.py`
+- `finetune/examples/httpx-patterns/_client.py`
+- `finetune/examples/mythril-modules/ether_thief.py`
+- `finetune/examples/mythril-modules/suicide.py`
+- `finetune/examples/mythril-modules/unchecked_retval.py`
+- `finetune/examples/slither-detectors/incorrect_solc.py`
+- `finetune/examples/slither-detectors/reentrancy_eth.py`
+- `finetune/examples/slither-detectors/state.py`
+- `finetune/examples/slither-detectors/tx_origin.py`
+- `finetune/examples/web3py-patterns/contract.py`
+- `finetune/examples/web3py-patterns/signing.py`
+- `finetune/gen_training_data.py`
+- `finetune/scrape_and_train.py`
+- `finetune/scripts/analyze_dataset_quality.py`
+- `finetune/scripts/analyze_stage_training.py`
+- `finetune/scripts/archived/analysis/analyze_alpaca_cot.py`
+- `finetune/scripts/archived/analysis/check_cross_model_duplicates.py`
+- `finetune/scripts/archived/analysis/test_7b_long_context.py`
+- `finetune/scripts/archived/analysis/test_chinese.py`
+- `finetune/scripts/archived/cleaning/clean_122b_data.py`
+- `finetune/scripts/archived/cleaning/clean_32b_data.py`
+- `finetune/scripts/archived/cleaning/clean_32b_expansion.py`
+- `finetune/scripts/archived/cleaning/clean_code_datasets.py`
+- `finetune/scripts/archived/cleaning/clean_final_4_datasets.py`
+- `finetune/scripts/archived/cleaning/clean_final_datasets.py`
+- `finetune/scripts/archived/cleaning/clean_last_3_datasets.py`
+- `finetune/scripts/archived/cleaning/clean_long_context.py`
+- `finetune/scripts/archived/cleaning/clean_magpie_pro.py`
+- `finetune/scripts/archived/cleaning/clean_needle_haystack.py`
+- `finetune/scripts/archived/cleaning/clean_new_datasets.py`
+- `finetune/scripts/archived/cleaning/clean_sage_code_reasoning.py`
+- `finetune/scripts/archived/cleaning/clean_scvd.py`
+- `finetune/scripts/archived/cleaning/clean_slither_audited.py`
+- `finetune/scripts/archived/cleaning/clean_smart_contract_comments.py`
+- `finetune/scripts/archived/cleaning/clean_smart_contracts.py`
+- `finetune/scripts/archived/cleaning/clean_smart_contracts_v2.py`
+- `finetune/scripts/archived/conversion/convert_crypto_whitepaper.py`
+- `finetune/scripts/archived/conversion/convert_final_6_datasets.py`
+- `finetune/scripts/archived/conversion/convert_gsm8k.py`
+- `finetune/scripts/archived/conversion/convert_last_3_datasets.py`
+- `finetune/scripts/archived/conversion/convert_livecodebench.py`
+- `finetune/scripts/archived/conversion/convert_magpie_pro.py`
+- `finetune/scripts/archived/conversion/convert_math500.py`
+- `finetune/scripts/archived/conversion/convert_reasoning_code_advanced.py`
+- `finetune/scripts/archived/conversion/convert_sage_code_reasoning.py`
+- `finetune/scripts/archived/conversion/convert_scienceqa.py`
+- `finetune/scripts/archived/conversion/convert_scvd.py`
+- `finetune/scripts/archived/conversion/convert_slither_audited.py`
+- `finetune/scripts/archived/conversion/convert_slither_to_jsonl.py`
+- `finetune/scripts/archived/conversion/convert_smart_contract_comments.py`
+- `finetune/scripts/archived/conversion/convert_yoyo_smart_contract.py`
+- `finetune/scripts/archived/generation/extend_32b_intent_data.py`
+- `finetune/scripts/archived/generation/generate_32b_intent_data.py`
+- `finetune/scripts/archived/generation/generate_7b_data.py`
+- `finetune/scripts/archived/generation/generate_7b_retrieval_data.py`
+- `finetune/scripts/archived/generation/generate_bsc_data.py`
+- `finetune/scripts/archived/generation/generate_chinese_data.py`
+- `finetune/scripts/archived/generation/generate_crawler_data.py`
+- `finetune/scripts/archived/generation/prepare_122b_data.py`
+- `finetune/scripts/auto_clean_dedup.py`
+- `finetune/scripts/auto_diagnosis.py`
+- `finetune/scripts/build_global_index.py`
+- `finetune/scripts/check_before_action.py`
+- `finetune/scripts/classify_data.py`
+- `finetune/scripts/clean_dataset.py`
+- `finetune/scripts/cleanup_32b_unused.py`
+- `finetune/scripts/comprehensive_audit.py`
+- `finetune/scripts/convert_to_mlx_format.py`
+- `finetune/scripts/deduplicate.py`
+- `finetune/scripts/deep_optimization_analysis.py`
+- `finetune/scripts/deep_quality_analysis.py`
+- `finetune/scripts/download_datasets.py`
+- `finetune/scripts/download_function_calling.py`
+- `finetune/scripts/download_qwen35_datasets.py`
+- `finetune/scripts/fast_sample.py`
+- `finetune/scripts/fix_dolly_15k.py`
+- `finetune/scripts/incremental_dedup.py`
+- `finetune/scripts/optimize_9b_dataset.py`
+- `finetune/scripts/optimize_9b_dataset_v2.py`
+- `finetune/scripts/optimize_9b_dataset_v3.py`
+- `finetune/scripts/organize_scripts.py`
+- `finetune/scripts/prepare_32b_config.py`
+- `finetune/scripts/prepare_32b_conversation.py`
+- `finetune/scripts/prepare_32b_coordinator.py`
+- `finetune/scripts/prepare_32b_dataset.py`
+- `finetune/scripts/prepare_qwen35_dataset.py`
+- `finetune/scripts/prepare_stage3_data.py`
+- `finetune/scripts/prepare_stage3_v2.py`
+- `finetune/scripts/quality_filter_all.py`
+- `finetune/scripts/quick_dedup_merge.py`
+- `finetune/scripts/quick_quality_analysis.py`
+- `finetune/scripts/stage_strategy_analysis.py`
+- `finetune/scripts/test_9b_direct.py`
+- `finetune/scripts/test_9b_direct_v2.py`
+- `finetune/scripts/test_9b_full.py`
+- `finetune/scripts/test_9b_model.py`
+- `finetune/scripts/test_9b_no_proxy.py`
+- `finetune/scripts/test_9b_simple.py`
+- `finetune/scripts/test_seed_consistency.py`
+- `finetune/scripts/training_logger.py`
+- `finetune/test_122b_stage1.py`
+- `integrate_monitor_optimizations.py`
+- `integrate_optimizations.py`
+
+## P2: referenced but non-core review list
+
+- `src/agents/base_agent.py`
+  - ref by `src/orchestrator/master_orchestrator.py`
+- `src/ai_auditor.py`
+  - ref by `tests/test_scanner.py`
+- `src/async_analyzer.py`
+  - ref by `src/monitor.py`
+  - ref by `test_proxy_analysis.py`
+  - ref by `test_visual_evolution.py`
+- `src/audit_report.py`
+  - ref by `start_shadow_scanner.py`
+  - ref by `test_shadow_system.py`
+- `src/batch_scanner.py`
+  - ref by `scan.py`
+  - ref by `src/dashboard_enhanced.py`
+- `src/bsc_chain.py`
+  - ref by `src/monitor.py`
+  - ref by `src/shadow_scanner.py`
+  - ref by `test_attack_demo.py`
+  - ref by `test_proxy_analysis.py`
+  - ref by `tests/stress_test.py`
+- `src/bsc_chain_v2.py`
+  - ref by `src/agents/planning_agent.py`
+  - ref by `tests/test_integration.py`
+- `src/cache_manager.py`
+  - ref by `integrate_optimizations.py`
+  - ref by `src/smart_alerter.py`
+- `src/cloud_intelligence.py`
+  - ref by `test_hybrid_kb.py`
+- `src/code_fingerprint.py`
+  - ref by `integrate_monitor_optimizations.py`
+- `src/comprehensive_vulnerability_db.py`
+  - ref by `expand_vulnerability_db.py`
+- `src/config.py`
+  - ref by `src/ai_auditor.py`
+  - ref by `src/api.py`
+  - ref by `src/bsc_chain.py`
+  - ref by `src/bsc_chain_v2.py`
+  - ref by `src/db.py`
+- `src/dapp_analyzer.py`
+  - ref by `src/async_analyzer.py`
+  - ref by `src/enhanced_poa_generator.py`
+  - ref by `test_dapp_system.py`
+  - ref by `test_e2e_redteam.py`
+  - ref by `test_enhanced_analyzer.py`
+- `src/dapp_specialist.py`
+  - ref by `src/async_analyzer.py`
+- `src/dashboard_common.py`
+  - ref by `src/attack_dashboard.py`
+  - ref by `src/professional_dashboard.py`
+- `src/db_optimizer.py`
+  - ref by `scripts/db_daemon.py`
+- `src/distributed_scanner.py`
+  - ref by `integrate_optimizations.py`
+- `src/enhanced_assistant.py`
+  - ref by `bot_service_122b.py`
+  - ref by `test_automation.py`
+  - ref by `test_full_automation.py`
+- `src/enhanced_poa_generator.py`
+  - ref by `integrate_optimizations.py`
+- `src/hybrid_vulnerability_kb.py`
+  - ref by `test_hybrid_kb.py`
+- `src/llm_analyzer.py`
+  - ref by `scripts/test_llm_analyzer.py`
+- `src/memory_optimizer.py`
+  - ref by `scripts/monitor_memory.py`
+  - ref by `scripts/optimize_memory.py`
+- `src/ml_risk_scorer.py`
+  - ref by `integrate_optimizations.py`
+- `src/model_router.py`
+  - ref by `scripts/test_router.py`
+  - ref by `src/unified_client.py`
+- `src/multi_level_features.py`
+  - ref by `src/smart_matcher_v2.py`
+  - ref by `test_kb_v2.py`
+- `src/optimized_prompts_v2.py`
+  - ref by `src/enhanced_assistant.py`
+- `src/parallel_decompiler.py`
+  - ref by `integrate_monitor_optimizations.py`
+- `src/poa_generator.py`
+  - ref by `test_poa_generator.py`
+- `src/redundant_monitor.py`
+  - ref by `integrate_monitor_optimizations.py`
+- `src/report.py`
+  - ref by `scan.py`
+  - ref by `tests/test_e2e.py`
+  - ref by `tests/test_scanner.py`
+- `src/risk_prescorer.py`
+  - ref by `integrate_monitor_optimizations.py`
+- `src/scan_optimizer.py`
+  - ref by `scripts/elite_daemon.py`
+- `src/shadow_scanner.py`
+  - ref by `start_shadow_scanner.py`
+  - ref by `test_shadow_system.py`
+- `src/slither_integration.py`
+  - ref by `integrate_optimizations.py`
+  - ref by `src/agents/static_agent.py`
+- `src/smart_alerter.py`
+  - ref by `integrate_optimizations.py`
+- `src/smart_matcher_v2.py`
+  - ref by `test_kb_v2.py`
+- `src/static_analyzer.py`
+  - ref by `scripts/test_llm_analyzer.py`
+  - ref by `src/agents/static_agent.py`
+  - ref by `src/shadow_scanner.py`
+  - ref by `test_production_upgrade.py`
+  - ref by `tests/mock_test.py`
+- `src/telegram_pusher.py`
+  - ref by `src/offensive_monitor.py`
+  - ref by `src/scanner.py`
+  - ref by `src/smart_alerter.py`
+- `src/test_environment.py`
+  - ref by `scripts/setup_testnet.py`
+- `src/tiered_analyzer.py`
+  - ref by `integrate_monitor_optimizations.py`
+- `src/ultimate_agent.py`
+  - ref by `src/enhanced_assistant.py`
+- `src/unified_client.py`
+  - ref by `scripts/test_router.py`
+  - ref by `src/audit_report.py`
+  - ref by `src/poa_generator.py`
+  - ref by `test_e2e_redteam.py`
+  - ref by `test_enhanced_analyzer.py`
+- `src/universal_router.py`
+  - ref by `src/assistant_122b.py`
+  - ref by `src/enhanced_assistant.py`
+- `src/validator.py`
+  - ref by `src/agents/poa_agent.py`
+  - ref by `src/enhanced_poa_generator.py`
+  - ref by `test_e2e_redteam.py`
+- `src/vulnerability_database.py`
+  - ref by `main.py`
+- `src/vulnerability_kb_v2.py`
+  - ref by `expand_vulnerability_db.py`
+  - ref by `src/comprehensive_vulnerability_db.py`
+  - ref by `test_kb_v2.py`
+- `tests/stress_test.py`
+  - ref by `main.py`
