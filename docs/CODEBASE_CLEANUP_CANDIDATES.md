@@ -677,3 +677,52 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `test_visual_evolution.py` 继续 defer，先完成 telegram/async side-effect 审查
 - `test_e2e_simplified.py` 继续 hold，必须走独立 tracked review 流
 - 不要把 docs 变更与真实文件迁移提交混在同一个执行提交中，除非明确要这么做
+
+
+## Post-execution tail review (2026-03-07)
+
+### 已完成真实迁移（截至当前）
+- `test_mlx_performance.py` -> `scripts/benchmarks/mlx/test_mlx_performance.py`
+- `test_automation.py` -> `legacy/experiments/assistant_automation/test_automation.py`
+- `test_full_automation.py` -> `legacy/experiments/assistant_automation/test_full_automation.py`
+- `test_dapp_attack_demo.py` -> `legacy/redteam/test_dapp_attack_demo.py`
+- `test_dapp_system.py` -> `legacy/analysis/dapp/test_dapp_system.py`
+- `test_poa_generator.py` -> `test/poa/test_poa_generator.py`
+- `test_poa_integration.py` -> `test/poa/test_poa_integration.py`
+- `test_enhanced_analyzer.py` -> `legacy/analysis/dapp/test_enhanced_analyzer.py`
+- `test_hybrid_kb.py` -> `legacy/analysis/kb_evolution/test_hybrid_kb.py`
+- `test_kb_v2.py` -> `legacy/analysis/kb_evolution/test_kb_v2.py`
+- `test_high_risk_demo.py` -> `test/manual_demos/scanner/test_high_risk_demo.py`
+
+### 剩余 root residue（二次分层）
+
+#### hold
+- `test_e2e_simplified.py`
+  - tracked
+  - forge / poa 邻近
+  - 保持独立审查流，不并入 untracked cleanup
+
+#### defer
+- `test_visual_evolution.py`
+  - 触达 `src.telegram_sniper` / `src.async_analyzer`
+  - 保持 side-effect review 前延后
+
+#### 延后（runtime / analysis 邻近）
+- `test_enhanced_monitor.py`
+- `test_proxy_analysis.py`
+- `test_production_upgrade.py`
+  - 其中 `test_production_upgrade.py` 继续保持 `defer_until_tracked_peer_resolved`
+
+#### 延后（redteam 高耦合）
+- `test_attack_demo.py`
+- `test_e2e_redteam.py`
+
+#### archive / shadow
+- `test_shadow_system.py`
+  - 与 `start_shadow_scanner.py` 同属 shadow residue
+  - 实现侧缺失，暂不作为正常运行链处理
+
+### 当前执行判断
+- 低风险可迁移收益已大体兑现
+- 剩余对象进入尾部高耦合区
+- 下一步默认不再直接迁移剩余 root residue；优先收口、复盘、单独审查

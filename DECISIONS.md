@@ -83,3 +83,16 @@
 ### 15. 真实迁移 gate
 - 决定：真实迁移必须从 `wave1 / test_mlx_performance.py` 开始，并严格按 final execution checklist 执行；docs 提交与真实文件迁移提交不得混在同一执行提交里
 - 原因：在脏仓库中，先拿最安全的 untracked 单文件样板验证流程，能把 staging 污染、目录漂移、回退成本都压到最低
+
+### 16. docs-first 已转入真实执行阶段
+- 决定：当 `wave1 / wave2a / wave2b / wave3` 以及后续 analysis / poa / kb-evolution / manual-demo 低风险 residue 均已完成隔离提交后，当前 cleanup 阶段不再是“是否开始执行”，而是“何时停止继续推进尾部高耦合项”
+- 原因：低风险收益已经兑现，剩余对象的风险结构发生了变化
+
+### 17. 剩余 root residue 视为尾部高耦合区
+- 决定：当前剩余 root 文件 `test_attack_demo.py`、`test_e2e_redteam.py`、`test_e2e_simplified.py`、`test_enhanced_monitor.py`、`test_production_upgrade.py`、`test_proxy_analysis.py`、`test_shadow_system.py`、`test_visual_evolution.py` 不再默认进入执行流，必须先二次分层再决策
+- 原因：这些对象更接近 redteam / runtime / shadow / tracked integration / side-effect 区，继续直接迁移的风险明显高于前一批
+
+### 18. OpenClaw transcript 异常与 repo cleanup 分离判断
+- 决定：`c88d1e6f-ae6f-4c02-a88b-9c2849b77ad5.jsonl` 的 repeated repair 归因为 OpenClaw 会话写入截断问题，而非本轮 repo cleanup 引入的主链回归
+- 现状：重启 gateway 后，日志未再出现新的 `session file repaired`，当前视为暂时恢复
+- 原因：主链自检持续 PASS，repair 证据集中在主会话 transcript JSONL 的 user message 截断写入
