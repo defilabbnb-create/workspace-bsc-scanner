@@ -1,8 +1,8 @@
-# Final Status - 2026-03-07 14:07
+# Final Status - 2026-03-07 14:28
 
 ## 本轮主线已完成 ✅
 
-### 已完成提交（8条关键线）
+### 已完成提交（10条关键线）
 1. `449e501` - `test: align scanner tests with orchestrator flow`
 2. `d46a8fe` - `fix: stop sim trade telegram pushes` *(lowcap repo)*
 3. `64be9a5` - `feat: complete PoA E2E validation with reentrancy exploit`
@@ -12,6 +12,8 @@
 7. `e2908fb` - `feat: add executable project skills tooling`
 8. `cea105b` - `feat: integrate ops skills into self-check flow`
 9. `ba9fd6a` - `feat: add ops cron and maintenance entrypoints`
+10. `f2ddf7f` - `docs: record autonomous ops rollout`
+11. `6639d8d` - `fix: align self-check metrics and poa imports`
 
 ---
 
@@ -86,6 +88,16 @@
   3. `https://bsc-dataseed2.binance.org/`
   4. `https://bsc-dataseed4.binance.org/`
 
+### 9. 深度自检噪音已进一步收敛
+- `skills/performance-optimization/scripts/report_table_counts.py` 已从旧 `contracts` 表假设切换到当前真实 schema：
+  - `scans`
+  - `findings`
+  - `observed_contracts`
+  - `feedback`
+- 同时保留兼容映射输出：`legacy_alias:contracts -> scans`
+- `test/poa/test/*.t.sol` 的 Foundry plain import 已改为 named import / 显式导入
+- `forge build` 已干净通过，不再出现此前的 import 风格 lint 噪音
+
 ---
 
 ## 最终回归结果
@@ -97,6 +109,17 @@
 - `./venv/bin/python scripts/project_self_check.py` → **全部 PASS**
 - `python3 scripts/project_ops_check.py` → `OPS_TOOLING_OK`
 - `python3 scripts/project_ops_check.py --quiet` → `OPS_TOOLING_OK`
+- `python3 scripts/project_ops_check.py --with-optional` → `OPS_TOOLING_OK`
+- `cd test/poa && forge build` → **通过**
+
+### 当前关键输出
+- 数据库统计：
+  - `scans: 46`
+  - `findings: 21`
+  - `observed_contracts: 0`
+  - `feedback: 0`
+- PoA smoke：再次成功，利润确认 `5000000000000000000 wei`
+- 自动备份：已生成 `backups/scanner_20260307_142735.db`
 
 ---
 
@@ -107,6 +130,6 @@
 
 ---
 
-**状态**: 本轮主线完成，自治运维闭环已落地
-**时间**: 2026-03-07 14:07
+**状态**: 本轮主线完成，自治运维闭环已落地，自检噪音进一步压平
+**时间**: 2026-03-07 14:28
 **模式**: 自主化并行执行

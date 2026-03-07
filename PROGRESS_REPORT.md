@@ -2,7 +2,7 @@
 
 ## 执行摘要
 
-本轮工作已完成 6 条主线并闭环：
+本轮工作已完成 7 条主线并闭环：
 
 1. **Scanner 测试迁移** - 已提交
 2. **Telegram 模拟交易推送止血** - 已提交
@@ -10,6 +10,7 @@
 4. **推荐运维类 Skills 补齐** - 已提交
 5. **Skills 从文档推进到项目内可执行脚本** - 已提交
 6. **可执行 Skills 接入自检 / heartbeat / cron 入口** - 已提交
+7. **深度自检收敛 schema 漂移与 Foundry 噪音** - 已提交
 
 ---
 
@@ -101,6 +102,27 @@
   - `project_ops_check.py` 增加 `--quiet` / `--with-optional`
   - 生成安全可回滚的 cron 模板（运行产物，不纳入版本控制）
 
+### 9. 自治运维文档闭环线
+- **Commit**: `f2ddf7f`
+- **Message**: `docs: record autonomous ops rollout`
+- **内容**:
+  - 更新 `PROGRESS_REPORT.md`
+  - 更新 `FINAL_STATUS.md`
+  - 追加 `memory/2026-03-07.md`
+
+### 10. 深度自检收敛线
+- **Commit**: `6639d8d`
+- **Message**: `fix: align self-check metrics and poa imports`
+- **内容**:
+  - `skills/performance-optimization/scripts/report_table_counts.py` 从旧 `contracts` 表假设切换到当前真实 schema：
+    - `scans`
+    - `findings`
+    - `observed_contracts`
+    - `feedback`
+  - 保留兼容映射：`legacy_alias:contracts -> scans`
+  - 清理 `test/poa/test/*.t.sol` 的 Foundry plain import 风格噪音
+  - `forge build` 重新验证通过
+
 ---
 
 ## 关键修复点
@@ -109,6 +131,7 @@
 1. **Unicode/emoji 模板污染** → 改为纯 ASCII 字符串
 2. **测试文件匹配错误** → 从 `--match-contract` 改为 `--match-path`
 3. **Solidity 0.8 下溢保护** → 使用 `unchecked` 演示真实重入利用
+4. **Foundry import lint 噪音** → 改为 named import / 显式导入
 
 ### Telegram 止血策略
 - **代码层面**: 已完成最小精准补丁提交
@@ -121,6 +144,7 @@
 4. 接入 `project_self_check.py`
 5. 接入 `HEARTBEAT.md`
 6. 提供 cron 模板与夜间维护入口
+7. 收敛自检噪音与 schema 漂移
 
 ---
 
@@ -140,6 +164,11 @@
 - 不停留在说明文档
 - 已形成可运行脚本 + 自检集成 + 心跳巡检 + cron 模板
 - 初步具备自治运维能力
+
+### 4. 深度自检噪音压平
+- 自检表统计已与真实 DB schema 对齐
+- Foundry 编译已无此前 import 风格告警
+- 自检输出更接近真实健康状态，减少误导性噪音
 
 ---
 
@@ -162,7 +191,18 @@
 ### 运维脚本验证
 - `python3 scripts/project_ops_check.py` → `OPS_TOOLING_OK`
 - `python3 scripts/project_ops_check.py --quiet` → `OPS_TOOLING_OK`
+- `python3 scripts/project_ops_check.py --with-optional` → `OPS_TOOLING_OK`
 - `bash scripts/install_ops_cron.sh` → 成功生成 cron 模板
+- `cd test/poa && forge build` → **通过**
+
+### 当前关键输出
+- 数据库统计：
+  - `scans: 46`
+  - `findings: 21`
+  - `observed_contracts: 0`
+  - `feedback: 0`
+- PoA smoke：再次成功，利润确认 `5000000000000000000 wei`
+- 自动备份：已生成 `backups/scanner_20260307_142735.db`
 
 ---
 
@@ -177,6 +217,7 @@
 6. ✅ Skills 可执行化
 7. ✅ 自检 / heartbeat 接入
 8. ✅ cron / 夜间维护入口落地
+9. ✅ 深度自检噪音与 schema 漂移收敛
 
 ---
 
@@ -189,11 +230,12 @@
 - 自检入口
 - 心跳巡检入口
 - cron 模板 / 夜间维护入口
+- 深度自检噪音收敛
 
 链路稳定，可复现，可扩展。
 
 ---
 
-**生成时间**: 2026-03-07 14:07
+**生成时间**: 2026-03-07 14:28
 **执行模式**: 自主化并行执行
 **验证状态**: 全部通过
