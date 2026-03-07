@@ -123,26 +123,33 @@ contract TestToken {
     
     @patch("src.scanner.Database")
     @patch("src.scanner.MasterOrchestrator")
-    def test_scan_without_ai(self, mock_orchestrator_class, mock_db_class):
-        """扫描合约时不使用 AI"""
-        mock_orchestrator = Mock()
+    def test_scan_sets_schema_defaults(self, mock_orchestrator_class, mock_db_class):
+        """测试扫描结果会补齐 schema 默认字段"""
         mock_db = Mock()
         mock_db.get_false_positive_rules.return_value = []
-        mock_orchestrator_class.return_value = mock_orchestrator
         mock_db_class.return_value = mock_db
 
+        mock_orchestrator = Mock()
+        mock_orchestrator_class.return_value = mock_orchestrator
         mock_orchestrator.orchestrate = AsyncMock(return_value={
             "address": TEST_CONTRACT_ADDRESS.lower(),
             "name": "TestToken",
-            "source": "contract TestToken {}",
-            "balance_bnb": 1.0,
+            "risk_score": 12,
+            "risk_level": "LOW",
+            "total_findings": 1,
+            "findings": [],
         })
-        
-        scanner = Scanner()
-        report = scanner.scan(TEST_CONTRACT_ADDRESS, use_ai=False, save=True)
-        
-        assert report["address"] == TEST_CONTRACT_ADDRESS.lower()
-    
+
+        scanner = Scanner(enable_telegram_push=False)
+        report = scanner.scan(TEST_CONTRACT_ADDRESS, use_ai=False, save=False)
+
+        assert report["contract_name"] == "TestToken"
+        assert report["capability_coverage"] == {}
+        assert report["degraded_flags"] == []
+        assert report["priority_reason"] == ""
+        assert report["summary"] == {}
+        assert report["scan_time"] is not None
+
     @patch("src.scanner.Database")
     @patch("src.scanner.MasterOrchestrator")
     def test_scan_with_save_disabled(self, mock_orchestrator_class, mock_db_class):

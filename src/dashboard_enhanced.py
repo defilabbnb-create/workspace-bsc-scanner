@@ -525,6 +525,13 @@ elif page == "🔍 单个扫描":
                     s2.metric("风险等级", result.get("risk_level", "UNKNOWN"))
                     s3.metric("漏洞数", result.get("total_findings", 0))
                     st.caption(f"priority={result.get('priority_level', 'NORMAL')} | degraded={result.get('degraded_flags', [])}")
+                    if result.get("contract_name"):
+                        st.caption(f"contract_name={result.get('contract_name')}")
+                    capability_coverage = result.get("capability_coverage") or {}
+                    if capability_coverage:
+                        st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                    if result.get("priority_reason"):
+                        st.caption(f"priority_reason={result.get('priority_reason')}")
                     findings = result.get("findings", [])
                     if findings:
                         section("漏洞详情")
@@ -643,6 +650,14 @@ elif page == "📊 扫描历史":
                             f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
                             f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
                         )
+                        if latest_scan.get("contract_name") or observed_meta.get("contract_name"):
+                            st.caption(f"contract_name={latest_scan.get('contract_name') or observed_meta.get('contract_name')}")
+                        capability_coverage = latest_scan.get("capability_coverage") or {}
+                        if capability_coverage:
+                            st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                        degraded_flags = latest_scan.get("degraded_flags") or []
+                        if degraded_flags:
+                            st.caption(f"degraded_flags={degraded_flags}")
                         if latest_scan.get("priority_reason"):
                             st.caption(f"priority_reason={latest_scan.get('priority_reason')}")
         else:
