@@ -409,31 +409,32 @@ class Database:
                     metadata = json.loads(row["metadata_json"] or "{}")
                 except Exception:
                     metadata = {}
-            if scan_result:
-                scan_time = scan_result.get("scan_time") or scan_result.get("timestamp") or datetime.now(timezone.utc).isoformat()
-                summary = scan_result.get("summary") or scan_result.get("severity_breakdown") or {}
+            result_payload = scan_result or {}
+            if result_payload:
+                scan_time = result_payload.get("scan_time") or result_payload.get("timestamp") or datetime.now(timezone.utc).isoformat()
+                summary = result_payload.get("summary") or result_payload.get("severity_breakdown") or {}
                 metadata["latest_scan"] = {
-                    "risk_score": scan_result.get("risk_score", 0),
-                    "risk_level": scan_result.get("risk_level", "UNKNOWN"),
-                    "total_findings": scan_result.get("total_findings", 0),
-                    "scan_id": scan_result.get("scan_id"),
+                    "risk_score": result_payload.get("risk_score", 0),
+                    "risk_level": result_payload.get("risk_level", "UNKNOWN"),
+                    "total_findings": result_payload.get("total_findings", 0),
+                    "scan_id": result_payload.get("scan_id"),
                     "scan_time": scan_time,
                     "timestamp": scan_time,
                     "summary": summary,
-                    "contract_name": scan_result.get("contract_name") or scan_result.get("name", metadata.get("contract_name", "")),
-                    "capability_coverage": scan_result.get("capability_coverage", {}),
-                    "degraded_flags": scan_result.get("degraded_flags", []),
-                    "priority_level": scan_result.get("priority_level", "NORMAL"),
-                    "priority_reason": scan_result.get("priority_reason", metadata.get("priority_reason", "")),
+                    "contract_name": result_payload.get("contract_name") or result_payload.get("name", metadata.get("contract_name", "")),
+                    "capability_coverage": result_payload.get("capability_coverage", {}),
+                    "degraded_flags": result_payload.get("degraded_flags", []),
+                    "priority_level": result_payload.get("priority_level", metadata.get("priority", "NORMAL")),
+                    "priority_reason": result_payload.get("priority_reason", metadata.get("priority_reason", "")),
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }
-                metadata["contract_name"] = scan_result.get("contract_name") or scan_result.get("name", metadata.get("contract_name", ""))
-                metadata["priority"] = scan_result.get("priority_level", metadata.get("priority", "NORMAL"))
-                metadata["priority_reason"] = scan_result.get("priority_reason", metadata.get("priority_reason", ""))
+                metadata["contract_name"] = result_payload.get("contract_name") or result_payload.get("name", metadata.get("contract_name", ""))
+                metadata["priority"] = result_payload.get("priority_level", metadata.get("priority", "NORMAL"))
+                metadata["priority_reason"] = result_payload.get("priority_reason", metadata.get("priority_reason", ""))
                 metadata["monitor_context"] = {
                     **(metadata.get("monitor_context") or {}),
-                    "priority": scan_result.get("priority_level", metadata.get("priority", "NORMAL")),
-                    "reason": scan_result.get("priority_reason", metadata.get("priority_reason", "")),
+                    "priority": result_payload.get("priority_level", metadata.get("priority", "NORMAL")),
+                    "reason": result_payload.get("priority_reason", metadata.get("priority_reason", "")),
                 }
                 metadata["lifecycle_state"] = metadata.get("lifecycle_state") or "source-ready"
             conn.execute(

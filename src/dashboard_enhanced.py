@@ -40,8 +40,27 @@ def inject_styles() -> None:
     st.markdown(
         """
         <style>
+        :root {
+            --bg-0: #0b1020;
+            --bg-1: #0f172a;
+            --bg-2: #111827;
+            --panel: rgba(15, 23, 42, 0.78);
+            --panel-strong: rgba(15, 23, 42, 0.9);
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(96, 165, 250, 0.28);
+            --text-1: #f8fafc;
+            --text-2: #cbd5e1;
+            --text-3: #94a3b8;
+            --accent: #60a5fa;
+            --accent-soft: rgba(96, 165, 250, 0.12);
+            --danger: #f87171;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --radius-lg: 18px;
+            --radius-md: 16px;
+        }
         .stApp {
-            background: linear-gradient(180deg, #0b1020 0%, #111827 40%, #0f172a 100%);
+            background: linear-gradient(180deg, var(--bg-0) 0%, var(--bg-2) 40%, var(--bg-1) 100%);
             color: #e5e7eb;
         }
         [data-testid="stSidebar"] {
@@ -49,54 +68,103 @@ def inject_styles() -> None:
             border-right: 1px solid rgba(148, 163, 184, 0.18);
         }
         .block-container {
-            padding-top: 1.2rem;
+            padding-top: 1rem;
             padding-bottom: 2rem;
             max-width: 1440px;
         }
         .hero-card {
-            background: linear-gradient(135deg, rgba(30,41,59,.92), rgba(15,23,42,.96));
-            border: 1px solid rgba(96,165,250,.18);
-            border-radius: 18px;
-            padding: 1.25rem 1.4rem;
+            background: linear-gradient(135deg, rgba(30,41,59,.88), rgba(15,23,42,.96));
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem 1.25rem;
             margin-bottom: 1rem;
-            box-shadow: 0 14px 40px rgba(0,0,0,.22);
+            box-shadow: 0 18px 48px rgba(0,0,0,.24);
+            backdrop-filter: blur(12px);
         }
         .section-card {
-            background: rgba(15, 23, 42, 0.78);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 16px;
-            padding: 1rem 1.1rem;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 1rem 1.05rem;
             margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+        }
+        .section-card:hover {
+            transform: translateY(-1px);
+            border-color: rgba(96, 165, 250, 0.22);
+            box-shadow: 0 16px 30px rgba(2, 6, 23, 0.24);
         }
         .section-title {
             font-size: 1.02rem;
             font-weight: 700;
-            color: #f8fafc;
+            color: var(--text-1);
             margin-bottom: .25rem;
+            letter-spacing: .01em;
         }
         .section-desc {
-            color: #94a3b8;
+            color: var(--text-3);
             font-size: .92rem;
             margin-bottom: .8rem;
         }
         .small-muted {
-            color: #94a3b8;
+            color: var(--text-3);
             font-size: .88rem;
         }
         div[data-testid="stMetric"] {
-            background: rgba(15, 23, 42, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 16px;
-            padding: .8rem 1rem;
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.78));
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: .85rem 1rem;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.02);
+        }
+        div[data-testid="stMetric"] label,
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"] {
+            color: var(--text-3);
+        }
+        div[data-testid="stMetricValue"] {
+            color: var(--text-1);
         }
         .status-pill {
             display: inline-block;
-            padding: .2rem .55rem;
+            padding: .22rem .55rem;
             border-radius: 999px;
             font-size: .78rem;
             margin-right: .35rem;
+            margin-bottom: .35rem;
             border: 1px solid rgba(148,163,184,.18);
             background: rgba(30,41,59,.8);
+            color: var(--text-2);
+        }
+        div[data-baseweb="select"] > div,
+        div[data-testid="stTextInputRootElement"] > div,
+        div[data-testid="stNumberInput"] input {
+            background: rgba(15, 23, 42, 0.9);
+        }
+        .stButton > button {
+            border-radius: 12px;
+            border: 1px solid rgba(96, 165, 250, .24);
+            transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+        }
+        .stButton > button:hover {
+            transform: translateY(-1px);
+            border-color: rgba(96, 165, 250, .42);
+            box-shadow: 0 10px 24px rgba(30, 64, 175, .18);
+        }
+        div[data-testid="stAlert"] {
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+        @media (max-width: 768px) {
+            .block-container {
+                padding-top: .8rem;
+                padding-left: .8rem;
+                padding-right: .8rem;
+            }
+            .hero-card,
+            .section-card {
+                padding: .95rem;
+            }
         }
         </style>
         """,
@@ -128,6 +196,7 @@ with st.sidebar:
 
 
 def section(title: str, desc: str = "") -> None:
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
     st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
     if desc:
         st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
@@ -215,9 +284,9 @@ def render_contract_meta(item: dict) -> None:
 
 def render_pipeline_diagram() -> None:
     # Get real counts from database
-    obs_stats = db.get_observed_contracts_stats()
-    lifecycle = db.get_lifecycle_stats()
-    scan_stats = db.get_stats()
+    obs_stats = db.get_observed_contracts_stats() or {}
+    lifecycle = db.get_lifecycle_stats() or {}
+    scan_stats = db.get_stats() or {}
 
     total_observed = obs_stats.get("total", 0)
     pending_source = lifecycle.get("pending_source", 0)
@@ -312,14 +381,14 @@ def run_command(args: list[str], timeout: int = 300) -> tuple[bool, str]:
 if page == "🏠 仪表盘":
     hero("BSC 安全控制台", "统一查看采集、分析、风险与生命周期进度；减少碎片页面和视觉噪音。")
 
-    stats = db.get_stats()
-    lifecycle = db.get_lifecycle_stats()
+    stats = db.get_stats() or {}
+    lifecycle = db.get_lifecycle_stats() or {}
     risk_distribution = stats.get("risk_distribution") or {"critical": 0, "high": 0, "medium": 0, "low": 0, "safe": 0}
 
     m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("总扫描数", stats["total"])
-    m2.metric("高危合约", stats["high_risk"])
-    m3.metric("平均风险分", f"{stats['avg_risk']:.1f}")
+    m1.metric("总扫描数", stats.get("total", 0))
+    m2.metric("高危合约", stats.get("high_risk", 0))
+    m3.metric("平均风险分", f"{float(stats.get('avg_risk', 0) or 0):.1f}")
     m4.metric("今日扫描", stats.get("today_scans", 0))
     m5.metric("Pending-Source", lifecycle.get("pending_source", 0))
 
@@ -350,21 +419,24 @@ if page == "🏠 仪表盘":
     leaderboard = db.get_leaderboard(limit=10)
     if leaderboard:
         df = pd.DataFrame(leaderboard)
-        df["地址"] = df["address"].apply(lambda x: f"{x[:8]}...{x[-6:]}")
-        df["合约名"] = df.get("contract_name", pd.Series([""] * len(df)))
+        df["地址"] = df["address"].fillna("").apply(lambda x: f"{x[:8]}...{x[-6:]}" if len(x) >= 14 else x)
+        df["合约名"] = df["contract_name"] if "contract_name" in df.columns else pd.Series([""] * len(df), index=df.index)
         st.dataframe(df[["地址", "合约名", "risk_score", "risk_level", "total_findings", "scan_time"]], width="stretch", hide_index=True)
     else:
-        st.info("暂无扫描数据")
+        st.info("📊 暂无扫描数据，开始第一次扫描吧")
 
     section("最近扫描", "显示最新扫描记录及能力覆盖情况。")
     recent_scans = db.get_recent_scans(limit=5)
     if recent_scans:
         for scan in recent_scans:
-            observed_item = db.get_observed_contract(scan["address"])
+            address_value = (scan or {}).get("address", "")
+            if not address_value:
+                continue
+            observed_item = db.get_observed_contract(address_value)
             observed_meta = (observed_item or {}).get("metadata", {}) or {}
             latest_scan = observed_meta.get("latest_scan") or {}
             contract_name = latest_scan.get("contract_name") or observed_meta.get("contract_name") or scan.get("name", "Unknown")
-            addr_short = scan["address"][:10] + "..."
+            addr_short = address_value[:10] + ("..." if len(address_value) > 10 else "")
             with st.expander(f"{addr_short} | {contract_name} | 风险: {scan.get('risk_score', 0)}"):
                 st.caption(f"扫描时间: {scan.get('scanned_at', 'N/A')}")
                 if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
@@ -393,21 +465,23 @@ if page == "🏠 仪表盘":
                 if latest_scan.get("priority_reason"):
                     st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
     else:
-        st.info("暂无扫描记录")
+        st.info("🔍 暂无扫描记录，尝试扫描新合约")
 
 elif page == "📡 实时采集":
     hero("实时采集", "聚焦新合约进入系统后的状态、优先级、源码生命周期与当前排队情况。")
-    obs_stats = db.get_observed_contracts_stats()
-    lifecycle_stats = db.get_lifecycle_stats()
+    obs_stats = db.get_observed_contracts_stats() or {}
+    lifecycle_stats = db.get_lifecycle_stats() or {}
     pending_source_contracts = db.get_pending_source_contracts(limit=10)
     top_priority_contracts = db.get_top_priority_contracts(limit=10)
     recent = db.get_recent_observed_contracts(limit=12)
 
     r1, r2, r3, r4 = st.columns(4)
-    r1.metric("总发现", obs_stats["total"])
-    r2.metric("待分析", obs_stats["pending"])
-    r3.metric("已扫描", obs_stats["scanned"])
-    r4.metric("开源率", f"{obs_stats['opensource'] / max(1, obs_stats['total']) * 100:.1f}%")
+    r1.metric("总发现", obs_stats.get("total", 0))
+    r2.metric("待分析", obs_stats.get("pending", 0))
+    r3.metric("已扫描", obs_stats.get("scanned", 0))
+    opensource_total = obs_stats.get("opensource", 0)
+    total_observed = obs_stats.get("total", 0)
+    r4.metric("开源率", f"{opensource_total / max(1, total_observed) * 100:.1f}%")
 
     l1, l2, l3 = st.columns(3)
     l1.metric("Pending-Source", lifecycle_stats.get("pending_source", 0))
@@ -540,35 +614,38 @@ elif page == "🔍 单个扫描":
             with st.spinner("扫描中..."):
                 try:
                     result = scanner.scan(address, use_ai=use_ai, save=True, network=network)
-                    s1, s2, s3 = st.columns(3)
-                    s1.metric("风险分", result.get("risk_score", 0))
-                    s2.metric("风险等级", result.get("risk_level", "UNKNOWN"))
-                    s3.metric("漏洞数", result.get("total_findings", 0))
-                    st.caption(f"priority={result.get('priority_level', 'NORMAL')} | degraded={result.get('degraded_flags', [])}")
-                    if result.get("contract_name"):
-                        st.caption(f"contract_name={result.get('contract_name')}")
-                    capability_coverage = result.get("capability_coverage") or {}
-                    if capability_coverage:
-                        st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
-                    if result.get("priority_reason"):
-                        st.caption(f"priority_reason={result.get('priority_reason')}")
-                    findings = result.get("findings", [])
-                    if findings:
-                        section("漏洞详情")
-                        for idx, finding in enumerate(findings, 1):
-                            with st.expander(f"{idx}. {finding.get('rule_id', 'unknown')} | {finding.get('severity', 'unknown')}"):
-                                st.write(finding.get("description", ""))
-                                if finding.get("recommendation"):
-                                    st.info(finding["recommendation"])
-                                if finding.get("code"):
-                                    st.code(finding["code"], language="solidity")
-                    st.download_button(
-                        "下载 JSON 报告",
-                        data=json.dumps(result, ensure_ascii=False, indent=2),
-                        file_name=f"{address.lower()}_report.json",
-                        mime="application/json",
-                        width="stretch",
-                    )
+                    if not result:
+                        st.error("扫描未返回结果，请检查日志后重试")
+                    else:
+                        s1, s2, s3 = st.columns(3)
+                        s1.metric("风险分", result.get("risk_score", 0))
+                        s2.metric("风险等级", result.get("risk_level", "UNKNOWN"))
+                        s3.metric("漏洞数", result.get("total_findings", 0))
+                        st.caption(f"priority={result.get('priority_level', 'NORMAL')} | degraded={result.get('degraded_flags', [])}")
+                        if result.get("contract_name"):
+                            st.caption(f"contract_name={result.get('contract_name')}")
+                        capability_coverage = result.get("capability_coverage") or {}
+                        if capability_coverage:
+                            st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                        if result.get("priority_reason"):
+                            st.caption(f"priority_reason={result.get('priority_reason')}")
+                        findings = result.get("findings", [])
+                        if findings:
+                            section("漏洞详情")
+                            for idx, finding in enumerate(findings, 1):
+                                with st.expander(f"{idx}. {finding.get('rule_id', 'unknown')} | {finding.get('severity', 'unknown')}"):
+                                    st.write(finding.get("description", ""))
+                                    if finding.get("recommendation"):
+                                        st.info(finding["recommendation"])
+                                    if finding.get("code"):
+                                        st.code(finding["code"], language="solidity")
+                        st.download_button(
+                            "下载 JSON 报告",
+                            data=json.dumps(result, ensure_ascii=False, indent=2),
+                            file_name=f"{address.lower()}_report.json",
+                            mime="application/json",
+                            width="stretch",
+                        )
                 except Exception as e:
                     st.error(f"扫描失败: {e}")
 
@@ -592,7 +669,10 @@ elif page == "🗃️ 历史采集":
                 "--end-date", end_date.strftime("%Y-%m-%d"),
                 "--min-value", str(min_value),
             ], timeout=1800)
-            st.success("历史索引完成" if ok else "历史索引失败") if ok else st.error("历史索引失败")
+            if ok:
+                st.success("历史索引完成")
+            else:
+                st.error("历史索引失败")
             st.text_area("索引输出", output, height=280)
     with right:
         scan_limit = st.number_input("历史扫描数量", min_value=1, value=100, step=50)
@@ -603,7 +683,10 @@ elif page == "🗃️ 历史采集":
                 "--limit", str(scan_limit),
                 "--min-value", str(min_value),
             ], timeout=1800)
-            st.success("历史扫描完成" if ok else "历史扫描失败") if ok else st.error("历史扫描失败")
+            if ok:
+                st.success("历史扫描完成")
+            else:
+                st.error("历史扫描失败")
             st.text_area("扫描输出", output, height=280)
 
 elif page == "📋 批量扫描":
@@ -655,8 +738,8 @@ elif page == "📊 扫描历史":
     if search_address:
         history = db.get_scan_history(search_address.lower())
         observed_item = db.get_observed_contract(search_address.lower())
-        latest_scan = (observed_item or {}).get("metadata", {}).get("latest_scan", {})
         observed_meta = (observed_item or {}).get("metadata", {}) or {}
+        latest_scan = observed_meta.get("latest_scan") or {}
         if history:
             for record in history:
                 with st.expander(f"扫描 #{record['id']} | {record['scan_time']}"):
@@ -664,13 +747,13 @@ elif page == "📊 扫描历史":
                     h1.metric("风险分", record["risk_score"])
                     h2.metric("风险等级", record["risk_level"])
                     h3.metric("漏洞数", record["total_findings"])
+                    current_summary = latest_scan.get("summary") or record.get("summary") or {}
                     if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
                         st.caption(f"latest_scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
-                    latest_summary = latest_scan.get("summary") or {}
-                    if latest_summary:
+                    if current_summary:
                         st.caption(
-                            f"summary: critical={latest_summary.get('critical', 0)} | high={latest_summary.get('high', 0)} | "
-                            f"medium={latest_summary.get('medium', 0)} | low={latest_summary.get('low', 0)}"
+                            f"summary: critical={current_summary.get('critical', 0)} | high={current_summary.get('high', 0)} | "
+                            f"medium={current_summary.get('medium', 0)} | low={current_summary.get('low', 0)}"
                         )
                     if observed_item:
                         st.caption(
@@ -699,7 +782,7 @@ elif page == "📊 扫描历史":
 
 elif page == "📦 合约分类":
     hero("合约分类", "按类别、开源状态、扫描状态浏览合约，并直接触发扫描。")
-    obs_stats = db.get_observed_contracts_stats()
+    obs_stats = db.get_observed_contracts_stats() or {}
     f1, f2, f3 = st.columns(3)
     category_filter = f1.selectbox("类别", ["全部", "token", "dapp", "other"])
     opensource_filter = f2.selectbox("开源状态", ["全部", "开源", "未开源"])

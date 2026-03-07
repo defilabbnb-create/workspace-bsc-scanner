@@ -23,6 +23,7 @@ P0 主线：BSC Scanner 报告 schema 与主显示链路收敛：
 - 已完成 5 并行尾部审查，确认剩余对象没有新的安全立即迁移入口
 - 当前剩余 root residue 已进入尾部高耦合区：`test_attack_demo.py`、`test_e2e_redteam.py`、`test_e2e_simplified.py`、`test_enhanced_monitor.py`、`test_production_upgrade.py`、`test_proxy_analysis.py`、`test_shadow_system.py`、`test_visual_evolution.py`，以及 shadow 配对项 `start_shadow_scanner.py`
 - OpenClaw transcript repair 目前未见 `2026-03-07T13:44:26.670Z` 之后的新 repair 记录
+- 前端修复已进入单写入执行：本轮只处理 `src/dashboard_enhanced.py`、`src/dashboard.py`、`src/db.py`，目标是先消除 Streamlit 崩溃点，再统一暗黑 UI 层级与空态/错误态
 
 ## 当前 blocker
 - 仓库噪音极大，存在大量 untracked / 历史实验文件，必须精准提交
@@ -32,14 +33,17 @@ P0 主线：BSC Scanner 报告 schema 与主显示链路收敛：
 - `start_shadow_scanner.py` / `test_shadow_system.py` 子链实现缺失，不适合作为健康运行链看待
 
 ## 下一步
-1. 先把本轮 5 并行审查结果同步进 docs / continuity / memory
-2. 默认不再直接 move 剩余 root residue
-3. 后续若继续，只按审查流推进：shadow pair -> runtime pair -> redteam pair -> tracked hold review
-4. 继续观察 OpenClaw gateway 日志，确认 transcript repair 不复发
+1. 修复 `dashboard_enhanced.py` 中 `None` / 空结果 / 直接索引导致的崩溃点
+2. 修复 `db.py` 中 observed scan result 回写的空结果保护
+3. 统一暗黑样式、指标卡、空态/错误态与窄屏布局
+4. 跑前端相关验证 + `scripts/project_self_check.py`
+5. 仅暂存本轮前端相关文件并提交
 
 ## 本轮只应关注文件
-- `docs/CODEBASE_CLEANUP_CANDIDATES.md`
+- `src/dashboard_enhanced.py`
+- `src/dashboard.py`
+- `src/db.py`
 - `STATE.md`
 - `TASKS_ACTIVE.md`
 - `DECISIONS.md`
-- `memory/2026-03-07.md`
+- `memory/2026-03-08.md`

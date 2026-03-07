@@ -1,11 +1,11 @@
 # TASKS_ACTIVE.md
 
 ## doing
-- [ ] 把本轮 5 并行尾部审查结果同步进 docs / continuity / memory
-- [ ] 保持剩余 root residue 不进入直接 move 流，继续按审查流推进
-- [ ] `test_e2e_simplified.py`（tracked）继续保持独立审查流，不并入 untracked cleanup
+- [ ] 修复 `src/dashboard_enhanced.py` 中 `None` / 空结果 / 直接索引导致的崩溃点
+- [ ] 修复 `src/db.py::update_observed_contract_scan_result(...)` 的空结果保护
+- [ ] 优化 `inject_styles()`、指标卡、空态/错误态、历史区信息密度与窄屏布局
+- [ ] 跑前端相关验证与 `./venv/bin/python scripts/project_self_check.py`
 - [ ] 继续观察 OpenClaw session transcript repair 是否复发；当前未见 `2026-03-07T13:44:26.670Z` 之后的新 repair
-- [ ] 控制回复长度，避免重复汇报导致上下文膨胀
 
 ## done
 - [x] `latest_scan` 主显示边界收敛到 `scanner -> save_scan -> observed_contracts.metadata.latest_scan -> dashboard`
@@ -33,6 +33,7 @@
   - runtime log check：未见 `2026-03-07T13:44:26.670Z` 之后的新 repair
 - [x] 已再次确认：剩余尾部没有新的安全立即迁移对象
 - [x] `./venv/bin/python scripts/project_self_check.py` 持续通过（含 integration 5/5）
+- [x] 前端并行只读审查已完成，已拿到 `fresh-lobster` / `mellow-forest` / `neat-shoal` 的可执行结论
 
 ## dropped
 - [x] 今晚继续直接推进高风险尾部迁移（先不做）
@@ -43,7 +44,8 @@
 ## rules
 - 只提交本轮相关文件
 - 不被全仓库脏状态带偏
-- 先写回审查结论，再决定是否继续尾部动作
+- 前端阶段只走单写入通道
+- 先修崩溃点，再修样式与布局层级
 - tracked 与 untracked 候选必须分开处理
 - docs / continuity 提交与真实文件迁移提交不要混在同一个执行提交里
 - `test_visual_evolution.py` 继续 defer
