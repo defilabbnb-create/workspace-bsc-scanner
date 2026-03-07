@@ -191,6 +191,14 @@ def render_contract_meta(item: dict) -> None:
             f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))} | "
             f"updated={latest_scan.get('updated_at', '-') }"
         )
+        if latest_scan.get("contract_name") or meta.get("contract_name"):
+            st.caption(f"contract_name={latest_scan.get('contract_name') or meta.get('contract_name')}")
+        capability_coverage = latest_scan.get("capability_coverage") or {}
+        if capability_coverage:
+            st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+        degraded_flags = latest_scan.get("degraded_flags") or []
+        if degraded_flags:
+            st.caption(f"degraded_flags={degraded_flags}")
         summary = latest_scan.get("summary") or {}
         if summary:
             st.caption(
@@ -200,6 +208,8 @@ def render_contract_meta(item: dict) -> None:
                 f"medium={summary.get('medium', 0)} | "
                 f"low={summary.get('low', 0)}"
             )
+        if latest_scan.get("priority_reason"):
+            st.caption(f"priority_reason={latest_scan.get('priority_reason')}")
 
 
 
