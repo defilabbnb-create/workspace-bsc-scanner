@@ -223,6 +223,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - `test_proxy_analysis.py`
   - 建议：`review_case_by_case_before_move`
   - 第一轮分层建议：analysis（`test_dapp_system.py`、`test_enhanced_analyzer.py`、`test_enhanced_monitor.py`、`test_hybrid_kb.py`、`test_kb_v2.py`、`test_proxy_analysis.py`）、poa（`test_poa_generator.py`、`test_poa_integration.py`）、integration_like（`test_e2e_simplified.py`、`test_production_upgrade.py`）
+  - 当前 git 状态补充：analysis / poa 子集当前均为 untracked；`integration_like` 中 `test_e2e_simplified.py` 为 tracked，而 `test_production_upgrade.py` 为 untracked，应避免把这一子类当成同质对象批量处理
 
 ## P2: referenced but non-core review list
 
