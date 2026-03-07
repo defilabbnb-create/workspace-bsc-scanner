@@ -30,18 +30,21 @@ def run(cmd: list[str]) -> tuple[int, str]:
 
 def main() -> int:
     include_optional = "--with-optional" in sys.argv
+    quiet = "--quiet" in sys.argv
     commands = list(SAFE_COMMANDS)
     if include_optional:
         commands.extend(OPTIONAL_COMMANDS)
 
     ok = True
-    print("[ops-tooling]")
+    if not quiet:
+        print("[ops-tooling]")
     for cmd in commands:
         code, output = run(cmd)
-        print(f"  {'OK ' if code == 0 else 'ERR'} {' '.join(cmd[1:])}")
-        tail = output.splitlines()[-8:] if output else []
-        for line in tail:
-            print(f"    {line}")
+        if not quiet:
+            print(f"  {'OK ' if code == 0 else 'ERR'} {' '.join(cmd[1:])}")
+            tail = output.splitlines()[-8:] if output else []
+            for line in tail:
+                print(f"    {line}")
         if code != 0:
             ok = False
 
