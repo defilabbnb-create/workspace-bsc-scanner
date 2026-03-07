@@ -496,3 +496,23 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `test_automation.py`：可作为 `test_mlx_performance.py` 成功后的同级低风险样板
 - `test_full_automation.py`：可在 assistant 自动化族统一处理时并入
 - `test_visual_evolution.py`：继续延后，待 telegram/async 耦合再审
+
+## Second-wave automation family sketch (docs-only)
+
+### automation pair
+- `test_automation.py`
+  - 信号：体量小（约 828 bytes），核心依赖集中在 `EnhancedAssistant122B`
+  - 倾向：更像 assistant automation residue，而非主线回归
+- `test_full_automation.py`
+  - 信号：存在 `test_scenario(...)` 与 `main()`，同样围绕 `EnhancedAssistant122B`
+  - 倾向：与 `test_automation.py` 属同一家族，但体量更大，适合作为第二步而不是第一刀
+
+### suggested landing
+- 首选：`legacy/experiments/assistant_automation/`
+- 原则：automation family 单独成组，不与 `test_visual_evolution.py` 这类 telegram/async 视觉化实验混批
+
+### execution notes
+1. 先完成 `test_mlx_performance.py` 单文件样板
+2. automation family 再作为第二波单家族处理
+3. 若后续真实迁移，优先 `test_automation.py` 再 `test_full_automation.py`
+4. 仍保持单提交、单家族、单落点
