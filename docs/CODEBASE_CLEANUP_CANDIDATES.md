@@ -218,8 +218,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `src/dapp_specialist.py`
   - ref by `src/async_analyzer.py`
 - `src/dashboard_common.py`
-  - ref by `src/attack_dashboard.py`
-  - ref by `src/professional_dashboard.py`
+  - 备注：其引用方 `src/attack_dashboard.py` / `src/professional_dashboard.py` 当前已不存在，属于过期引用链
 - `src/db_optimizer.py`
   - ref by `scripts/db_daemon.py`
 - `src/distributed_scanner.py`
