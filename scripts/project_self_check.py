@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""项目自检查：核心扫描链路 / schema / dashboard 兼容验证"""
+"""项目自检查：核心扫描链路 / schema / dashboard 兼容验证
+
+说明：
+- CLI 自检中的 import 检查只覆盖“无副作用核心模块”。
+- Streamlit UI 模块保留在 `py_compile` + `schema_grep` 范围，避免 bare-mode import
+  触发 `ScriptRunContext` / `session_state` 噪音并拖慢自检。
+"""
 
 from __future__ import annotations
 
@@ -21,11 +27,9 @@ CORE_FILES = [
     "src/orchestrator/master_orchestrator.py",
 ]
 
-CORE_MODULES = [
+SAFE_IMPORT_MODULES = [
     "src.scanner",
     "src.db",
-    "src.dashboard",
-    "src.dashboard_enhanced",
     "src.agents.planning_agent",
     "src.agents.synthesis_agent",
     "src.orchestrator.master_orchestrator",
@@ -49,13 +53,15 @@ def check_imports() -> bool:
     ok = True
     print("[imports]")
     sys.path.insert(0, str(ROOT))
-    for mod in CORE_MODULES:
+    for mod in SAFE_IMPORT_MODULES:
         try:
             importlib.import_module(mod)
             print(f"  OK  {mod}")
         except Exception as e:
             ok = False
             print(f"  ERR {mod}: {e}")
+    print("  SKIP src.dashboard (Streamlit UI side effects)")
+    print("  SKIP src.dashboard_enhanced (Streamlit UI side effects)")
     return ok
 
 

@@ -2,7 +2,7 @@
 
 ## 本轮主线已完成 ✅
 
-### 已完成提交（10条关键线）
+### 已完成提交（11条关键线）
 1. `449e501` - `test: align scanner tests with orchestrator flow`
 2. `d46a8fe` - `fix: stop sim trade telegram pushes` *(lowcap repo)*
 3. `64be9a5` - `feat: complete PoA E2E validation with reentrancy exploit`

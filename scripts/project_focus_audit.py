@@ -51,7 +51,7 @@ PRIORITY_NOTES = [
     "P0: 保持 scanner -> orchestrator -> agents -> synthesis 主链路纯净",
     "P0: 报告 schema 继续统一，避免 dashboard / db / scanner 断层",
     "P1: 清理 core path 中低价值兼容残留",
-    "P1: 逐步把 slither_available 从硬编码改为真实环境探测",
+    "P1: 保持 slither_available 真实环境探测，避免回退到硬编码",
     "P2: 非主链路 TODO（offensive / cloud / 外部 API）暂不抢占核心资源",
 ]
 
