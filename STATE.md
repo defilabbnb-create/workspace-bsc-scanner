@@ -1,33 +1,31 @@
 # STATE.md
 
 ## 当前主线
-P0 主线：BSC Scanner 风险检测与批量扫描能力增强：
-`monitor/scanner -> MasterOrchestrator -> agents/* -> synthesis -> batch export`
+P0 主线：BSC Scanner 报告 schema 与主显示链路收敛：
+`scanner -> save_scan -> observed_contracts.metadata.latest_scan -> dashboard`
 
 ## 当前状态
-- 已完成高优先级上下文透传：`master_orchestrator.py -> synthesis_agent.py`
-- 已完成 PoA 从攻击代码模板切换为本地安全复现 Foundry 模板
-- 已完成静态分析规则扩展：重入、闪电贷、价格操纵、低级调用等
-- 已完成 honeypot 检测增强：mint/timelock/high-tax/approval trap
-- 已完成批量扫描器重构：进度追踪、断点续传、实时导出、Markdown 汇总
-- 待验证：相关链路导入/语法/最小集成测试
+- 已完成 `latest_scan` 主显示契约收敛，dashboard 主显示不再依赖 `scans.report_json` 回退
+- 已完成 `contract_name / capability_coverage / degraded_flags / priority_reason / summary / scan_time` 的 scanner -> db -> dashboard 对齐
+- 已补充边界文档：`docs/SCAN_SCHEMA_BOUNDARY.md`、`docs/SCHEMA_TECH_DEBT.md`
+- 已把 `docs/CODEBASE_CLEANUP_CANDIDATES.md` 从候选清单推进为执行级 cleanup guide
+- 已完成入口边界澄清：`main.py` 主链 CLI、`scan.py` 兼容 CLI、`start_shadow_scanner.py` 近失效 shadow residue
+- 已完成 root test cleanup 分层：shadow / redteam / demo_experimental / analysis / poa / integration_like
+- 待推进：仅在文档边界稳定后，选择最安全 bucket 做真实隔离/迁移
 
 ## 当前 blocker
-- 仓库噪音极大，存在大量历史文件、日志、训练数据、报告，必须精准提交
-- Foundry/Anvil 本地验证链路已打通，但仍需真实高危样本端到端验证
-- RPC 需要深度测试并发率与稳定性，并将最佳候选写入配置/文档
+- 仓库噪音极大，存在大量 untracked / 历史实验文件，必须精准提交
+- `integration_like` 不是同质桶：`test_e2e_simplified.py` 为 tracked，`test_production_upgrade.py` 为 untracked，不能批量处理
+- `start_shadow_scanner.py` 子链实现缺失，不适合作为健康运行链看待
 
 ## 下一步
-1. 仅验证并提交本轮主线文件
-2. 运行最小测试/导入检查，确认无语法回归
-3. 生成精确进度清单（已完成/进行中/未完成）
-4. 提交后再决定是否继续做 Redis/Echidna/分布式扫描收尾
+1. 保持 docs-first，继续只动 cleanup / continuity 文档
+2. 优先围绕 `demo / experimental` 与 `analysis / poa / integration_like` 做执行顺序细化
+3. 单独审 tracked 的 `test_e2e_simplified.py`，不要与 untracked 候选混批
+4. 每次仅验证本轮相关文档与最小自检
 
 ## 本轮只应关注文件
-- `src/orchestrator/master_orchestrator.py`
-- `src/agents/synthesis_agent.py`
-- `src/agents/poa_agent.py`
-- `src/static_analyzer.py`
-- `src/honeypot.py`
-- `src/batch_scanner.py`
-- `src/ai_auditor.py`
+- `docs/CODEBASE_CLEANUP_CANDIDATES.md`
+- `STATE.md`
+- `TASKS_ACTIVE.md`
+- `DECISIONS.md`

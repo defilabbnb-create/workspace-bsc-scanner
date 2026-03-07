@@ -210,6 +210,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - 建议：`move_to_experiments_or_manual_suite`
   - 备注：这是当前最适合先做文档级/迁移级处理的安全桶；不要把 `*_attack_demo.py` 混入此桶
   - 当前状态：上述文件当前均存在，但都不是 tracked 主线文件，可作为后续迁移/忽略优先候选
+  - 第一轮迁移提示：`test_automation.py` / `test_full_automation.py` 偏 assistant 自动化残留，`test_mlx_performance.py` 偏本地性能实验，`test_visual_evolution.py` 偏 telegram/async 视觉化实验，`test_high_risk_demo.py` 虽引用 `src.scanner` 但更接近 demo harness，整体宜先迁往 experiments 或 manual suite
 - analysis / poa / misc
   - `test_dapp_system.py`
   - `test_e2e_simplified.py`
@@ -224,6 +225,8 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - 建议：`review_case_by_case_before_move`
   - 第一轮分层建议：analysis（`test_dapp_system.py`、`test_enhanced_analyzer.py`、`test_enhanced_monitor.py`、`test_hybrid_kb.py`、`test_kb_v2.py`、`test_proxy_analysis.py`）、poa（`test_poa_generator.py`、`test_poa_integration.py`）、integration_like（`test_e2e_simplified.py`、`test_production_upgrade.py`）
   - 当前 git 状态补充：analysis / poa 子集当前均为 untracked；`integration_like` 中 `test_e2e_simplified.py` 为 tracked，而 `test_production_upgrade.py` 为 untracked，应避免把这一子类当成同质对象批量处理
+  - tracked 项提示：`test_e2e_simplified.py` 已进入单独审查队列；在未确认其与当前主链/验证流程脱钩前，不应按实验残留迁出
+  - 单独审查结论（第一轮）：该文件当前更像 Forge/PoA 复现型 E2E harness，而不是普通 root-level demo 脚本；因其为 tracked，暂维持 keep_pending_review，不进入首批迁移桶
 
 ## P2: referenced but non-core review list
 

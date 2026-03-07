@@ -54,3 +54,24 @@
   - `TASKS_ACTIVE.md`
   - `DECISIONS.md`
 - 原因：减少每轮重复汇报、降低上下文膨胀
+
+### 9. 主显示边界
+- 决定：`observed_contracts.metadata.latest_scan` 是 dashboard / lifecycle 的主显示契约；`scans.report_json` 仅保留 archive / compatibility 角色
+- 原因：让 scanner -> save_scan -> dashboard 显示链路稳定收敛，避免 fallback 漂移
+
+### 10. cleanup 执行策略
+- 决定：当前阶段保持 docs-first，只推进 cleanup 文档与边界澄清，不直接做大规模文件迁移
+- 原因：仓库脏状态重，先把 stale / compat / untracked / tracked 边界写清，再做真实隔离更安全
+
+### 11. CLI 边界
+- 决定：`main.py` 视为主链聚合 CLI；`scan.py` 视为兼容式轻量 CLI；`start_shadow_scanner.py` 视为近失效 shadow residue
+- 原因：三者不应被同一 cleanup 策略处理，主链与 shadow 残留必须分离
+
+### 12. root test cleanup 分层
+- 决定：`P2B` 拆分为 `shadow` / `redteam` / `demo_experimental` / `analysis` / `poa` / `integration_like`
+- 原因：先按风险与主线关联度分层，再决定迁移/忽略/保留策略
+
+### 13. tracked 与 untracked 分治
+- 决定：对 root test cleanup 候选，tracked 与 untracked 不能混批处理
+- 现状：`demo_experimental`、`analysis`、`poa` 当前主要是 untracked；`integration_like` 中 `test_e2e_simplified.py` 为 tracked，而 `test_production_upgrade.py` 为 untracked
+- 原因：避免误把仍可能属于主线资产的 tracked 文件按实验残留清掉
