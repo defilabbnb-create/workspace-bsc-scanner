@@ -1,10 +1,9 @@
 # TASKS_ACTIVE.md
 
 ## doing
-- [ ] 继续以 docs-first 方式收敛 `docs/CODEBASE_CLEANUP_CANDIDATES.md`
-- [ ] 为 `demo / experimental` 生成真实迁移/忽略方案
+- [ ] docs-first cleanup blueprint 已闭环；若继续执行，下一默认动作是 `wave1 / test_mlx_performance.py` 真实迁移演练
 - [ ] 单独审 `test_e2e_simplified.py`（tracked），确认其主线归属
-- [ ] 每轮 cleanup 后继续运行 self-check + focus-audit
+- [ ] 每轮 cleanup / wave 执行后继续运行 self-check + focus-audit
 - [ ] 控制回复长度，避免重复汇报导致上下文膨胀
 
 ## done
@@ -17,13 +16,16 @@
 - [x] 已确认 `demo / experimental`、`analysis`、`poa` 多数为 untracked cleanup 候选
 - [x] 已确认 `integration_like` 为 tracked/untracked 混合子类，不能批处理
 - [x] `./venv/bin/python scripts/project_self_check.py` 持续通过（含 integration 5/5）
+- [x] docs-first cleanup 已完成执行闭环：one-page map / wave1 / wave2 / wave3 command drafts / unified preflight checklist / final execution checklist
 
 ## dropped
 - [x] 在本阶段直接做 runtime/shadow 文件迁移（先不做）
 - [x] 把 `integration_like` 当成同质桶批量清理（已否决）
+- [x] 在 docs-first 阶段继续无休止扩写 cleanup 文档（已收口）
 
 ## rules
 - 只提交本轮相关文件
 - 不被全仓库脏状态带偏
-- 优先文档与边界澄清，不抢跑真实大规模迁移
+- 真实迁移前先按 final execution checklist 逐项核对
 - tracked 与 untracked 候选必须分开处理
+- docs 提交与真实文件迁移提交不要混在同一个执行提交里

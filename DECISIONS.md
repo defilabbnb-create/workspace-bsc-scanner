@@ -75,3 +75,11 @@
 - 决定：对 root test cleanup 候选，tracked 与 untracked 不能混批处理
 - 现状：`demo_experimental`、`analysis`、`poa` 当前主要是 untracked；`integration_like` 中 `test_e2e_simplified.py` 为 tracked，而 `test_production_upgrade.py` 为 untracked
 - 原因：避免误把仍可能属于主线资产的 tracked 文件按实验残留清掉
+
+### 14. docs-first cleanup 阶段闭环
+- 决定：当 `docs/CODEBASE_CLEANUP_CANDIDATES.md` 已具备 one-page execution map、wave1/2/3 command drafts、unified preflight checklist、final execution checklist 后，视为 docs-first cleanup 阶段完成
+- 原因：到这一点，文档已从候选说明升级为可直接执行的迁移手册，继续扩写收益明显下降
+
+### 15. 真实迁移 gate
+- 决定：真实迁移必须从 `wave1 / test_mlx_performance.py` 开始，并严格按 final execution checklist 执行；docs 提交与真实文件迁移提交不得混在同一执行提交里
+- 原因：在脏仓库中，先拿最安全的 untracked 单文件样板验证流程，能把 staging 污染、目录漂移、回退成本都压到最低
