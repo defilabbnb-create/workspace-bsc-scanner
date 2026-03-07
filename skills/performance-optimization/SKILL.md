@@ -15,7 +15,13 @@ description: "性能优化：数据库查询、缓存策略、并发处理、内
 
 ---
 
-## 一、性能分析
+## 一、可直接执行的脚本
+- `scripts/report_table_counts.py`：快速输出关键表行数，用于性能基线与容量观察
+- 用法：`python3 skills/performance-optimization/scripts/report_table_counts.py`
+
+---
+
+## 二、性能分析
 
 ### Python 性能剖析
 ```python

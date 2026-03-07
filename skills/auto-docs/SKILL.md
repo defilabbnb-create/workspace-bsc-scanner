@@ -15,7 +15,13 @@ description: "文档生成：自动生成和维护 API 文档、架构图、变�
 
 ---
 
-## 一、API 文档自动生成
+## 一、可直接执行的脚本
+- `scripts/generate_module_inventory.py`：扫描 `src/` 并生成 `docs/MODULE_INVENTORY.md`
+- 用法：`python3 skills/auto-docs/scripts/generate_module_inventory.py`
+
+---
+
+## 二、API 文档自动生成
 
 ### FastAPI 自动文档
 ```python

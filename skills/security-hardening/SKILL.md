@@ -16,7 +16,13 @@ description: "安全加固：API 密钥管理、敏感数据加密、访问控�
 
 ---
 
-## 一、Secrets 管理
+## 一、可直接执行的脚本
+- `scripts/check_secret_patterns.py`：对 tracked 生产路径做基础 secret pattern 检查，默认排除 `skills/`、`memory/`、`docs/` 示例与历史文本
+- 用法：`python3 skills/security-hardening/scripts/check_secret_patterns.py`
+
+---
+
+## 二、Secrets 管理
 
 ### 环境变量管理
 ```python

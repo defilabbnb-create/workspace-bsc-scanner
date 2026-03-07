@@ -15,7 +15,13 @@ description: "CI/CD 自动化：测试、部署、回归验证。适用于任何
 
 ---
 
-## 一、GitHub Actions 配置
+## 一、可直接执行的脚本
+- `scripts/run_core_regression.py`：运行当前项目核心回归（`py_compile` + `tests/test_integration.py` + `tests/test_scanner.py`）
+- 用法：`python3 skills/ci-cd-automation/scripts/run_core_regression.py`
+
+---
+
+## 二、GitHub Actions 配置
 
 ### 基础工作流
 ```yaml

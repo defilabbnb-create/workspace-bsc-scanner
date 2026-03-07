@@ -15,7 +15,16 @@ description: "监控告警：实时监控系统健康状态，自动告警。适
 
 ---
 
-## 一、健康检查端点
+## 一、可直接执行的脚本
+- `scripts/check_health.py`：检查 `data/scanner.db` 是否存在、大小与当前表清单
+- `scripts/run_poa_smoke.py`：从项目根目录运行 `test_e2e_simplified.py` 做 PoA 冒烟验证
+- 用法：
+  - `python3 skills/monitoring-alerting/scripts/check_health.py`
+  - `python3 skills/monitoring-alerting/scripts/run_poa_smoke.py`
+
+---
+
+## 二、健康检查端点
 
 ### Flask/FastAPI 实现
 ```python

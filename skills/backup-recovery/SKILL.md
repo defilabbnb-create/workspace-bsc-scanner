@@ -16,7 +16,13 @@ description: "数据备份恢复：保护关键数据，快速恢复。适用于
 
 ---
 
-## 一、数据库备份
+## 一、可直接执行的脚本
+- `scripts/backup_scanner_db.py`：为当前项目的 `data/scanner.db` 创建时间戳备份到 `backups/`
+- 用法：`python3 skills/backup-recovery/scripts/backup_scanner_db.py`
+
+---
+
+## 二、数据库备份
 
 ### SQLite 备份脚本
 ```python
