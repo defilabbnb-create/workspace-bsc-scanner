@@ -121,7 +121,10 @@ class Database:
             return [dict(r) for r in rows]
     
     def get_scan_by_address(self, address: str) -> dict | None:
-        """获取某地址的最新扫描记录"""
+        """获取某地址的最新扫描记录。
+
+        兼容接口：供归档/历史访问路径使用；主展示链路不应依赖此方法。
+        """
         with self._conn() as conn:
             row = conn.execute(
                 "SELECT * FROM scans WHERE address = ? ORDER BY created_at DESC LIMIT 1",
@@ -164,7 +167,10 @@ class Database:
             return [r["address"] for r in rows]
     
     def get_stats(self) -> dict:
-        """仪表盘统计数据"""
+        """仪表盘统计数据。
+
+        `risk_distribution` 是当前主字段；`risk_dist` 仅为兼容旧调用方保留。
+        """
         with self._conn() as conn:
             total = conn.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
             high_risk = conn.execute(
