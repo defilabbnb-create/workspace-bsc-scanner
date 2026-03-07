@@ -458,3 +458,22 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `test_production_upgrade.py` -> `legacy/analysis/` or `test/manual_demos/` (`defer_until_tracked_peer_resolved`)
 - `test_shadow_system.py` -> `archive/shadow-residue/` (`archive_only_if_needed`)
 - `start_shadow_scanner.py` -> `archive/shadow-residue/` (`archive_only_if_needed`)
+
+## Pilot migration order (docs-only)
+
+### First-wave safest candidates
+1. `test_mlx_performance.py`
+   - 理由：untracked、耦合最低、bench/perf 属性明确，适合作为首个真实迁移演练样板
+2. `test_automation.py`
+   - 理由：untracked、体量小、assistant 自动化残留边界清晰
+3. `test_full_automation.py`
+   - 理由：untracked、与 `test_automation.py` 同族，可在样板成功后并入第二步
+4. `test_dapp_attack_demo.py`
+   - 理由：untracked、偏独立攻击模拟，主链耦合低于其他 redteam 项
+
+### Defer from first-wave pilot
+- `test_visual_evolution.py`：虽为 demo，但仍触达 telegram/async 分析组件，放第二波
+- `test_high_risk_demo.py`：直接引用 `src.scanner`，先不拿它做第一批样板
+- `test_enhanced_monitor.py` / `test_proxy_analysis.py`：与运行态分析链更近，延后
+- `test_attack_demo.py` / `test_e2e_redteam.py`：redteam 攻击链耦合更高，延后
+- `test_e2e_simplified.py`：tracked，继续 `keep_pending_review`
