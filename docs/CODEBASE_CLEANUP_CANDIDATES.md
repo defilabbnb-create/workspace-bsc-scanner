@@ -477,3 +477,22 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `test_enhanced_monitor.py` / `test_proxy_analysis.py`：与运行态分析链更近，延后
 - `test_attack_demo.py` / `test_e2e_redteam.py`：redteam 攻击链耦合更高，延后
 - `test_e2e_simplified.py`：tracked，继续 `keep_pending_review`
+
+## First pilot execution sketch (docs-only)
+
+### Candidate: `test_mlx_performance.py`
+- 推荐目标：优先考虑现有结构 `scripts/benchmarks/mlx/test_mlx_performance.py`
+- 原因：该文件表现为本地 `localhost:1234` 压测/并发/结构化输出测试，更像 bench utility，而不是主测试树核心用例
+- 预演步骤：
+  1. 仅在目录命名确认后创建目标目录
+  2. 执行单文件移动（不要与其他候选混批）
+  3. 用 `grep` 检查是否仍有 root-level 路径引用
+  4. 若保留为 Python 工具，执行最小 `py_compile`/静态检查
+  5. 单独提交，保持可回退
+- 风险：主要是命名漂移，不是主链运行风险
+- 回退：候选当前为 untracked，回退成本极低
+
+### Second-wave bridge
+- `test_automation.py`：可作为 `test_mlx_performance.py` 成功后的同级低风险样板
+- `test_full_automation.py`：可在 assistant 自动化族统一处理时并入
+- `test_visual_evolution.py`：继续延后，待 telegram/async 耦合再审
