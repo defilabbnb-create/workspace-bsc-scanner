@@ -1,8 +1,8 @@
-# Final Status - 2026-03-07 14:28
+# Final Status - 2026-03-07 14:39
 
 ## 本轮主线已完成 ✅
 
-### 已完成提交（11条关键线）
+### 已完成提交（12条关键线）
 1. `449e501` - `test: align scanner tests with orchestrator flow`
 2. `d46a8fe` - `fix: stop sim trade telegram pushes` *(lowcap repo)*
 3. `64be9a5` - `feat: complete PoA E2E validation with reentrancy exploit`
@@ -14,6 +14,7 @@
 9. `ba9fd6a` - `feat: add ops cron and maintenance entrypoints`
 10. `f2ddf7f` - `docs: record autonomous ops rollout`
 11. `6639d8d` - `fix: align self-check metrics and poa imports`
+12. `3f90467` - `fix: keep self-check focused on side-effect-free imports`
 
 ---
 
@@ -98,6 +99,14 @@
 - `test/poa/test/*.t.sol` 的 Foundry plain import 已改为 named import / 显式导入
 - `forge build` 已干净通过，不再出现此前的 import 风格 lint 噪音
 
+### 10. CLI 自检已去副作用化
+- `scripts/project_self_check.py` 的 import 检查不再直接导入 Streamlit UI 入口
+- `src.dashboard` / `src.dashboard_enhanced` 继续被 `py_compile` 与 `schema_grep` 覆盖
+- 避免了 CLI bare-mode 下的噪音：
+  - `missing ScriptRunContext`
+  - `Session state does not function when running a script without streamlit run`
+- 自检输出恢复为聚焦核心结果，适合 heartbeat / cron 场景长期运行
+
 ---
 
 ## 最终回归结果
@@ -130,6 +139,6 @@
 
 ---
 
-**状态**: 本轮主线完成，自治运维闭环已落地，自检噪音进一步压平
-**时间**: 2026-03-07 14:28
+**状态**: 本轮主线完成，自治运维闭环已落地，自检噪音进一步压平，并完成 CLI 自检去副作用化
+**时间**: 2026-03-07 14:39
 **模式**: 自主化并行执行

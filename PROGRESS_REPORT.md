@@ -2,7 +2,7 @@
 
 ## 执行摘要
 
-本轮工作已完成 7 条主线并闭环：
+本轮工作已完成 8 条主线并闭环：
 
 1. **Scanner 测试迁移** - 已提交
 2. **Telegram 模拟交易推送止血** - 已提交
@@ -11,6 +11,7 @@
 5. **Skills 从文档推进到项目内可执行脚本** - 已提交
 6. **可执行 Skills 接入自检 / heartbeat / cron 入口** - 已提交
 7. **深度自检收敛 schema 漂移与 Foundry 噪音** - 已提交
+8. **自检去副作用化，避免 Streamlit bare-mode 警告污染 CLI 自检** - 已提交
 
 ---
 
@@ -123,6 +124,26 @@
   - 清理 `test/poa/test/*.t.sol` 的 Foundry plain import 风格噪音
   - `forge build` 重新验证通过
 
+### 11. 自检去副作用化线
+- **Commit**: `3f90467`
+- **Message**: `fix: keep self-check focused on side-effect-free imports`
+- **内容**:
+  - `scripts/project_self_check.py` 的 import 检查改为仅覆盖无副作用核心模块：
+    - `src.scanner`
+    - `src.db`
+    - `src.agents.planning_agent`
+    - `src.agents.synthesis_agent`
+    - `src.orchestrator.master_orchestrator`
+  - 对 `src.dashboard` / `src.dashboard_enhanced` 改为：
+    - 保留在 `py_compile`
+    - 保留在 `schema_grep`
+    - 不再在 CLI bare-mode 下直接 import
+  - 避免了 Streamlit bare-mode 的噪音：
+    - `missing ScriptRunContext`
+    - `Session state does not function when running a script without streamlit run`
+  - 同步更新 `scripts/project_focus_audit.py` 优先级文案：
+    - `slither_available` 已从“待改造”改为“保持真实环境探测”
+
 ---
 
 ## 关键修复点
@@ -145,6 +166,7 @@
 5. 接入 `HEARTBEAT.md`
 6. 提供 cron 模板与夜间维护入口
 7. 收敛自检噪音与 schema 漂移
+8. 收敛 CLI 自检副作用噪音
 
 ---
 
@@ -170,6 +192,11 @@
 - Foundry 编译已无此前 import 风格告警
 - 自检输出更接近真实健康状态，减少误导性噪音
 
+### 5. CLI 自检去副作用化
+- 不再直接 import Streamlit UI 入口
+- 自检输出从“警告洪水”恢复为“聚焦核心结果”
+- CLI 自检运行更稳定、更适合 heartbeat / cron 环境
+
 ---
 
 ## 最终回归与自检
@@ -187,6 +214,7 @@
   - `integration`
   - `focus_audit`
   - `ops_tooling`
+- 自检输出已避免 Streamlit bare-mode 副作用噪音
 
 ### 运维脚本验证
 - `python3 scripts/project_ops_check.py` → `OPS_TOOLING_OK`
@@ -218,6 +246,7 @@
 7. ✅ 自检 / heartbeat 接入
 8. ✅ cron / 夜间维护入口落地
 9. ✅ 深度自检噪音与 schema 漂移收敛
+10. ✅ CLI 自检去副作用化
 
 ---
 
@@ -231,11 +260,12 @@
 - 心跳巡检入口
 - cron 模板 / 夜间维护入口
 - 深度自检噪音收敛
+- CLI 自检去副作用化
 
 链路稳定，可复现，可扩展。
 
 ---
 
-**生成时间**: 2026-03-07 14:28
+**生成时间**: 2026-03-07 14:39
 **执行模式**: 自主化并行执行
 **验证状态**: 全部通过
