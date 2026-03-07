@@ -1,13 +1,17 @@
-# Final Status - 2026-03-07 13:50
+# Final Status - 2026-03-07 14:07
 
 ## 本轮主线已完成 ✅
 
-### 已完成提交（5条关键线）
+### 已完成提交（8条关键线）
 1. `449e501` - `test: align scanner tests with orchestrator flow`
 2. `d46a8fe` - `fix: stop sim trade telegram pushes` *(lowcap repo)*
 3. `64be9a5` - `feat: complete PoA E2E validation with reentrancy exploit`
 4. `07995af` - `feat: add project operations skills`
 5. `6b3ab24` - `docs: record rpc stability conclusions`
+6. `0db6747` - `docs: finalize execution status report`
+7. `e2908fb` - `feat: add executable project skills tooling`
+8. `cea105b` - `feat: integrate ops skills into self-check flow`
+9. `ba9fd6a` - `feat: add ops cron and maintenance entrypoints`
 
 ---
 
@@ -56,10 +60,24 @@
 - `security-hardening`
 - `auto-docs`
 
-并已更新：
-- `skills/SKILLS_SUMMARY.md`
+### 6. Skills 已推进为项目内可执行能力
+已落地脚本：
+- `skills/ci-cd-automation/scripts/run_core_regression.py`
+- `skills/monitoring-alerting/scripts/check_health.py`
+- `skills/monitoring-alerting/scripts/run_poa_smoke.py`
+- `skills/backup-recovery/scripts/backup_scanner_db.py`
+- `skills/performance-optimization/scripts/report_table_counts.py`
+- `skills/security-hardening/scripts/check_secret_patterns.py`
+- `skills/auto-docs/scripts/generate_module_inventory.py`
 
-### 6. RPC 结论已正式落盘
+### 7. 已接入项目自检 / heartbeat / cron 入口
+- `scripts/project_ops_check.py`
+- `scripts/project_self_check.py` 已新增 `ops_tooling`
+- `HEARTBEAT.md` 已切到静默巡检模式
+- `scripts/install_ops_cron.sh` 可生成 cron 模板
+- `scripts/run_nightly_maintenance.sh` 可跑夜间可选维护项
+
+### 8. RPC 结论已正式落盘
 已在 `src/validator.py` 注释中明确区分：
 - **单次最快**：`https://bnb.api.onfinality.io/public`
 - **并发生产更稳**：
@@ -76,25 +94,19 @@
 - `./venv/bin/python tests/test_integration.py` → **5/5 通过**
 - `PYTHONPATH=. ./venv/bin/pytest -q tests/test_scanner.py -q` → **17/17 通过**
 - `python3 -m py_compile src/validator.py` → **通过**
-
-### 当前判断
-主线闭环已完成：
-- PoA 稳定化：完成
-- 真实高危 PoA E2E：完成
-- Telegram 止血：完成
-- scanner 测试修复：完成
-- 推荐 skills 补齐：完成
-- RPC 结论落盘：完成
-- 最终回归：完成
+- `./venv/bin/python scripts/project_self_check.py` → **全部 PASS**
+- `python3 scripts/project_ops_check.py` → `OPS_TOOLING_OK`
+- `python3 scripts/project_ops_check.py --quiet` → `OPS_TOOLING_OK`
 
 ---
 
 ## 输出文档
 - `PROGRESS_REPORT.md` - 详细进展报告
 - `FINAL_STATUS.md` - 最终收口状态
+- `docs/MODULE_INVENTORY.md` - 当前模块清单
 
 ---
 
-**状态**: 本轮主线完成
-**时间**: 2026-03-07 13:50
+**状态**: 本轮主线完成，自治运维闭环已落地
+**时间**: 2026-03-07 14:07
 **模式**: 自主化并行执行
