@@ -78,6 +78,8 @@ def test_source_state_update_and_scan_sync():
             "risk_level": "HIGH",
             "total_findings": 3,
             "scan_id": 123,
+            "scan_time": "2026-03-07T15:10:00+00:00",
+            "summary": {"critical": 1, "high": 2, "medium": 0},
             "priority_level": "TOP_PRIORITY",
             "priority_reason": "high_balance_new_contract",
             "capability_coverage": {"static": True},
@@ -90,6 +92,8 @@ def test_source_state_update_and_scan_sync():
     assert meta["lifecycle_state"] == "source-ready"
     assert meta["latest_scan"]["risk_score"] == 88
     assert meta["latest_scan"]["priority_reason"] == "high_balance_new_contract"
+    assert meta["latest_scan"]["scan_time"] == "2026-03-07T15:10:00+00:00"
+    assert meta["latest_scan"]["summary"]["critical"] == 1
     assert meta["priority"] == "TOP_PRIORITY"
     assert meta["priority_reason"] == "high_balance_new_contract"
     stats = db.get_lifecycle_stats()

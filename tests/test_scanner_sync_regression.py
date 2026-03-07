@@ -23,6 +23,7 @@ class DummyOrchestrator:
             "degraded_flags": [],
             "priority_level": "TOP_PRIORITY",
             "priority_reason": "high_balance_new_contract",
+            "scan_time": "2026-03-07T15:00:00+00:00",
             "summary": {"critical": 0, "high": 1, "medium": 1},
         }
 
@@ -60,6 +61,8 @@ def test_scanner_save_also_syncs_observed_contract():
     assert meta["lifecycle_state"] == "source-ready"
     assert meta["latest_scan"]["risk_score"] == 77
     assert meta["latest_scan"]["contract_name"] == "TestContract"
+    assert meta["latest_scan"]["scan_time"] == "2026-03-07T15:00:00+00:00"
+    assert meta["latest_scan"]["summary"]["high"] == 1
     assert meta["priority"] == "TOP_PRIORITY"
     assert meta["priority_reason"] == "high_balance_new_contract"
 

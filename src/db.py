@@ -400,11 +400,16 @@ class Database:
                 except Exception:
                     metadata = {}
             if scan_result:
+                scan_time = scan_result.get("scan_time") or scan_result.get("timestamp") or datetime.now(timezone.utc).isoformat()
+                summary = scan_result.get("summary") or scan_result.get("severity_breakdown") or {}
                 metadata["latest_scan"] = {
                     "risk_score": scan_result.get("risk_score", 0),
                     "risk_level": scan_result.get("risk_level", "UNKNOWN"),
                     "total_findings": scan_result.get("total_findings", 0),
                     "scan_id": scan_result.get("scan_id"),
+                    "scan_time": scan_time,
+                    "timestamp": scan_time,
+                    "summary": summary,
                     "contract_name": scan_result.get("contract_name") or scan_result.get("name", metadata.get("contract_name", "")),
                     "capability_coverage": scan_result.get("capability_coverage", {}),
                     "degraded_flags": scan_result.get("degraded_flags", []),

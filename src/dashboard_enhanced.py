@@ -188,8 +188,18 @@ def render_contract_meta(item: dict) -> None:
         c3.metric("漏洞数", latest_scan.get("total_findings", 0))
         st.caption(
             f"priority={latest_scan.get('priority_level', meta.get('priority', 'NORMAL'))} | "
+            f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))} | "
             f"updated={latest_scan.get('updated_at', '-') }"
         )
+        summary = latest_scan.get("summary") or {}
+        if summary:
+            st.caption(
+                "summary: "
+                f"critical={summary.get('critical', 0)} | "
+                f"high={summary.get('high', 0)} | "
+                f"medium={summary.get('medium', 0)} | "
+                f"low={summary.get('low', 0)}"
+            )
 
 
 
@@ -347,6 +357,8 @@ if page == "🏠 仪表盘":
             addr_short = scan["address"][:10] + "..."
             with st.expander(f"{addr_short} | {contract_name} | 风险: {scan.get('risk_score', 0)}"):
                 st.caption(f"扫描时间: {scan.get('scanned_at', 'N/A')}")
+                if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
+                    st.caption(f"latest_scan_time: {latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
                 if observed_item:
                     st.caption(
                         f"observed_contracts: {observed_item.get('scan_status', '-')} | "
@@ -359,6 +371,15 @@ if page == "🏠 仪表盘":
                     capability_coverage = latest_scan.get("capability_coverage") or report_data.get("capability_coverage", {})
                     if capability_coverage:
                         st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                    latest_summary = latest_scan.get("summary") or report_data.get("summary") or {}
+                    if latest_summary:
+                        st.caption(
+                            "summary: "
+                            f"critical={latest_summary.get('critical', 0)} | "
+                            f"high={latest_summary.get('high', 0)} | "
+                            f"medium={latest_summary.get('medium', 0)} | "
+                            f"low={latest_summary.get('low', 0)}"
+                        )
                     if latest_scan.get("priority_reason"):
                         st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
     else:
@@ -437,8 +458,15 @@ elif page == "📡 实时采集":
             st.caption(
                 f"• {item['address'][:10]}... | {meta.get('broad_category', 'unknown')} | "
                 f"{state} | priority={meta.get('priority', 'NORMAL')} | "
-                f"risk={latest_scan.get('risk_score', '-') if latest_scan else '-'}"
+                f"risk={latest_scan.get('risk_score', '-') if latest_scan else '-'} | "
+                f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-')) if latest_scan else '-'}"
             )
+            summary = latest_scan.get("summary") or {}
+            if summary:
+                st.caption(
+                    f"  summary: critical={summary.get('critical', 0)} | high={summary.get('high', 0)} | "
+                    f"medium={summary.get('medium', 0)} | low={summary.get('low', 0)}"
+                )
     else:
         st.caption("最近记录中暂无 source-ready 项")
 
