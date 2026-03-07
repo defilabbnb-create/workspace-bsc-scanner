@@ -617,3 +617,33 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 每步后确认：旧 root 路径消失、新路径存在
 - 每步后只对当前移动文件做 `py_compile`
 - staging 区始终只允许当前 wave 文件
+
+## Wave3 command draft (docs-only)
+
+### target
+- `test_dapp_attack_demo.py` -> `legacy/redteam/test_dapp_attack_demo.py`
+
+### preconditions
+- 当前确认：`test_dapp_attack_demo.py` 为 untracked 且未被 ignore
+- 当前确认：`legacy/` 已存在，但 `legacy/redteam/` 尚不存在
+- 当前信号：文件内容主要由 `simulate_lending_protocol_attack()`、`simulate_dex_attack()`、`simulate_staking_attack()` 构成，符合独立攻击演示 residue 判断
+- 当前 gate：仅在 wave1 与 wave2 都 clean 收口后执行
+
+### command sketch
+1. `mkdir -p legacy/redteam`
+2. `mv test_dapp_attack_demo.py legacy/redteam/test_dapp_attack_demo.py`
+3. `grep -RIn -- "test_dapp_attack_demo.py" .`
+4. `./venv/bin/python -m py_compile legacy/redteam/test_dapp_attack_demo.py`
+5. `git add legacy/redteam/test_dapp_attack_demo.py`
+6. `git commit -m "chore: relocate dapp attack demo residue"`
+
+### rollback sketch
+1. `mv legacy/redteam/test_dapp_attack_demo.py test_dapp_attack_demo.py`
+2. `rmdir legacy/redteam`（仅空目录）
+3. `git restore --staged legacy/redteam/test_dapp_attack_demo.py`（若只做过暂存）
+
+### validation notes
+- 不与 `test_attack_demo.py` 或 `test_e2e_redteam.py` 混批
+- 确认新路径存在、root 旧路径消失
+- 只对当前移动文件做 `py_compile`
+- staging 区仅允许当前 redteam 文件
