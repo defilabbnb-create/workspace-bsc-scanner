@@ -169,6 +169,20 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `integrate_monitor_optimizations.py`
 - `integrate_optimizations.py`
 
+## Keep / compat note: CLI entrypoints
+
+- `main.py`
+  - 定位：主链聚合 CLI 入口
+  - 当前承载：`scan` / `batch` / `monitor` / `dashboard` / `update` / `test`
+  - 处理建议：`keep_as_primary_cli`
+- `scan.py`
+  - 定位：兼容式轻量 CLI
+  - 当前承载：`scan` / `batch` / `monitor` / `leaderboard` / `stats`
+  - 处理建议：`keep_as_compat_cli_until_callers_are_reduced`
+- `start_shadow_scanner.py`
+  - 定位：shadow 子链旧入口
+  - 处理建议：见 `P2A: near-stale shadow chain`
+
 ## P2A: near-stale shadow chain
 
 - 入口仍在：`start_shadow_scanner.py`
