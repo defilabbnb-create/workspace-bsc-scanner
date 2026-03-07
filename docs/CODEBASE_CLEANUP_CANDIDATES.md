@@ -585,3 +585,35 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `grep` 结果仅剩文档/预期引用
 - `py_compile` 通过
 - staging 区无无关文件
+
+## Wave2 command draft (docs-only)
+
+### target family
+- `test_automation.py` -> `legacy/experiments/assistant_automation/test_automation.py`
+- `test_full_automation.py` -> `legacy/experiments/assistant_automation/test_full_automation.py`
+
+### preconditions
+- 当前确认：两者均为 untracked 且未被 ignore
+- 当前确认：`legacy/` 已存在，但 `legacy/experiments/` 与 `legacy/experiments/assistant_automation/` 尚不存在
+- 当前信号：两者都围绕 `EnhancedAssistant122B`，符合 automation family residue 判断
+
+### wave2a command sketch
+1. `mkdir -p legacy/experiments/assistant_automation`
+2. `mv test_automation.py legacy/experiments/assistant_automation/test_automation.py`
+3. `grep -RIn -- "test_automation.py" .`
+4. `./venv/bin/python -m py_compile legacy/experiments/assistant_automation/test_automation.py`
+5. `git add legacy/experiments/assistant_automation/test_automation.py`
+6. `git commit -m "chore: relocate assistant automation residue"`
+
+### wave2b command sketch
+1. `mv test_full_automation.py legacy/experiments/assistant_automation/test_full_automation.py`
+2. `grep -RIn -- "test_full_automation.py" .`
+3. `./venv/bin/python -m py_compile legacy/experiments/assistant_automation/test_full_automation.py`
+4. `git add legacy/experiments/assistant_automation/test_full_automation.py`
+5. `git commit -m "chore: relocate full automation residue"`
+
+### rollback / validation notes
+- 若 `wave2a` 失败，只回退 `test_automation.py`，不要提前处理 `test_full_automation.py`
+- 每步后确认：旧 root 路径消失、新路径存在
+- 每步后只对当前移动文件做 `py_compile`
+- staging 区始终只允许当前 wave 文件
