@@ -209,6 +209,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - `test_visual_evolution.py`
   - 建议：`move_to_experiments_or_manual_suite`
   - 备注：这是当前最适合先做文档级/迁移级处理的安全桶；不要把 `*_attack_demo.py` 混入此桶
+  - 当前状态：上述文件当前均存在，但都不是 tracked 主线文件，可作为后续迁移/忽略优先候选
 - analysis / poa / misc
   - `test_dapp_system.py`
   - `test_e2e_simplified.py`
