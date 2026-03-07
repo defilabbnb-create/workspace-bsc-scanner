@@ -365,23 +365,23 @@ if page == "🏠 仪表盘":
                         f"lifecycle={observed_meta.get('lifecycle_state', '-')} | "
                         f"priority={latest_scan.get('priority_level', observed_meta.get('priority', 'NORMAL'))}"
                     )
-                full_report = db.get_scan_by_address(scan["address"])
-                if full_report:
-                    report_data = json.loads(full_report.get("report_json", "{}"))
-                    capability_coverage = latest_scan.get("capability_coverage") or report_data.get("capability_coverage", {})
-                    if capability_coverage:
-                        st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
-                    latest_summary = latest_scan.get("summary") or report_data.get("summary") or {}
-                    if latest_summary:
-                        st.caption(
-                            "summary: "
-                            f"critical={latest_summary.get('critical', 0)} | "
-                            f"high={latest_summary.get('high', 0)} | "
-                            f"medium={latest_summary.get('medium', 0)} | "
-                            f"low={latest_summary.get('low', 0)}"
-                        )
-                    if latest_scan.get("priority_reason"):
-                        st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
+                capability_coverage = latest_scan.get("capability_coverage") or {}
+                if capability_coverage:
+                    st.caption(f"能力覆盖: {', '.join(capability_coverage.keys())}")
+                latest_summary = latest_scan.get("summary") or {}
+                if latest_summary:
+                    st.caption(
+                        "summary: "
+                        f"critical={latest_summary.get('critical', 0)} | "
+                        f"high={latest_summary.get('high', 0)} | "
+                        f"medium={latest_summary.get('medium', 0)} | "
+                        f"low={latest_summary.get('low', 0)}"
+                    )
+                degraded_flags = latest_scan.get("degraded_flags") or []
+                if degraded_flags:
+                    st.caption(f"degraded_flags={degraded_flags}")
+                if latest_scan.get("priority_reason"):
+                    st.caption(f"priority_reason: {latest_scan.get('priority_reason')}")
     else:
         st.info("暂无扫描记录")
 
@@ -644,6 +644,14 @@ elif page == "📊 扫描历史":
                     h1.metric("风险分", record["risk_score"])
                     h2.metric("风险等级", record["risk_level"])
                     h3.metric("漏洞数", record["total_findings"])
+                    if latest_scan.get("scan_time") or latest_scan.get("timestamp"):
+                        st.caption(f"latest_scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-'))}")
+                    latest_summary = latest_scan.get("summary") or {}
+                    if latest_summary:
+                        st.caption(
+                            f"summary: critical={latest_summary.get('critical', 0)} | high={latest_summary.get('high', 0)} | "
+                            f"medium={latest_summary.get('medium', 0)} | low={latest_summary.get('low', 0)}"
+                        )
                     if observed_item:
                         st.caption(
                             f"observed_contracts 已同步 | status={observed_item.get('scan_status', '-')} | "
