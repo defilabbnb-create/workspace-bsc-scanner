@@ -188,6 +188,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 入口仍在：`start_shadow_scanner.py`
 - 测试仍在：`test_shadow_system.py`
 - 实现缺失：`src/shadow_scanner.py`、`src/audit_report.py`
+- 当前 git 状态：上述 4 个路径当前都不是 tracked 主线文件
 - 判断：该链路当前属于“入口/测试残留，但实现已缺失”的近失效子链，应优先从主链 cleanup 视野中隔离。
 
 ## P2B: root test migration candidates
@@ -207,6 +208,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - `test_mlx_performance.py`
   - `test_visual_evolution.py`
   - 建议：`move_to_experiments_or_manual_suite`
+  - 备注：这是当前最适合先做文档级/迁移级处理的安全桶；不要把 `*_attack_demo.py` 混入此桶
 - analysis / poa / misc
   - `test_dapp_system.py`
   - `test_e2e_simplified.py`
