@@ -18,7 +18,16 @@ class PoAValidator:
         self.anvil_process = None
         self.anvil_port = 8545
         self.max_retry = 2  # 最多重试2次
-        # 排序按当前机器的并发稳定性优先，而非单次最低延迟。
+        # BSC RPC 排序基于 2026-03-07 的并发稳定性压测结果：
+        # - 单次最低延迟：https://bnb.api.onfinality.io/public
+        #   但高并发下大量 429，不适合作为主生产入口。
+        # - 并发生产优先：
+        #   1) https://bsc.publicnode.com
+        #   2) https://bnb.rpc.subquery.network/public
+        #   3) https://bsc-dataseed2.binance.org/
+        #   4) https://bsc-dataseed4.binance.org/
+        # 当前 validator 的目标是“优先成功拉起本地 Anvil fork”，
+        # 因此排序按当前机器上的综合稳定性优先，而不是单次最低延迟。
         self.rpc_candidates = [
             'https://bsc-dataseed2.binance.org/',
             'https://bsc.publicnode.com',
