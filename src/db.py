@@ -78,7 +78,11 @@ class Database:
         return conn
     
     def save_scan(self, report: dict) -> int:
-        """保存扫描报告，返回 scan_id"""
+        """保存扫描报告，返回 scan_id。
+
+        约定：`scans` 表保留完整 report_json 用于归档/兼容；
+        仪表盘和生命周期展示优先读取 `observed_contracts.metadata.latest_scan`。
+        """
         s = report.get("summary") or report.get("severity_breakdown", {})
         scan_time = report.get("scan_time") or report.get("timestamp") or datetime.now(timezone.utc).isoformat()
         contract_name = report.get("contract_name") or report.get("name", "")
