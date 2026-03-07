@@ -171,6 +171,36 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 
 ## P2: referenced but non-core review list
 
+> 已复核：本节存在一批**历史失效引用**，不应直接视为当前活跃依赖。
+>
+> 当前已确认的失效引用链包括：
+> - `src/bsc_chain.py <- src/shadow_scanner.py`
+> - `src/cache_manager.py <- integrate_optimizations.py` / `src/smart_alerter.py`
+> - `src/code_fingerprint.py <- integrate_monitor_optimizations.py`
+> - `src/comprehensive_vulnerability_db.py <- expand_vulnerability_db.py`
+> - `src/dapp_analyzer.py <- src/enhanced_poa_generator.py`
+> - `src/distributed_scanner.py <- integrate_optimizations.py`
+> - `src/enhanced_assistant.py <- bot_service_122b.py`
+> - `src/enhanced_poa_generator.py <- integrate_optimizations.py`
+> - `src/ml_risk_scorer.py <- integrate_optimizations.py`
+> - `src/multi_level_features.py <- src/smart_matcher_v2.py`
+> - `src/optimized_prompts_v2.py <- src/enhanced_assistant.py`
+> - `src/parallel_decompiler.py <- integrate_monitor_optimizations.py`
+> - `src/redundant_monitor.py <- integrate_monitor_optimizations.py`
+> - `src/risk_prescorer.py <- integrate_monitor_optimizations.py`
+> - `src/slither_integration.py <- integrate_optimizations.py`
+> - `src/smart_alerter.py <- integrate_optimizations.py`
+> - `src/static_analyzer.py <- src/shadow_scanner.py`
+> - `src/telegram_pusher.py <- src/offensive_monitor.py` / `src/smart_alerter.py`
+> - `src/tiered_analyzer.py <- integrate_monitor_optimizations.py`
+> - `src/ultimate_agent.py <- src/enhanced_assistant.py`
+> - `src/unified_client.py <- src/audit_report.py` / `src/poa_generator.py`
+> - `src/universal_router.py <- src/assistant_122b.py` / `src/enhanced_assistant.py`
+> - `src/validator.py <- src/enhanced_poa_generator.py`
+> - `src/vulnerability_kb_v2.py <- expand_vulnerability_db.py` / `src/comprehensive_vulnerability_db.py`
+>
+> 结论：P2 清单当前更适合作为“待复核历史依赖”而不是“已确认活跃依赖”使用。
+
 - `src/agents/base_agent.py`
   - ref by `src/orchestrator/master_orchestrator.py`
 - `src/ai_auditor.py`
