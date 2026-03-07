@@ -471,12 +471,22 @@ elif page == "📡 实时采集":
                 f"risk={latest_scan.get('risk_score', '-') if latest_scan else '-'} | "
                 f"scan_time={latest_scan.get('scan_time', latest_scan.get('timestamp', '-')) if latest_scan else '-'}"
             )
+            if latest_scan.get("contract_name") or meta.get("contract_name"):
+                st.caption(f"  contract_name={latest_scan.get('contract_name') or meta.get('contract_name')}")
+            capability_coverage = latest_scan.get("capability_coverage") or {}
+            if capability_coverage:
+                st.caption(f"  能力覆盖: {', '.join(capability_coverage.keys())}")
+            degraded_flags = latest_scan.get("degraded_flags") or []
+            if degraded_flags:
+                st.caption(f"  degraded_flags={degraded_flags}")
             summary = latest_scan.get("summary") or {}
             if summary:
                 st.caption(
                     f"  summary: critical={summary.get('critical', 0)} | high={summary.get('high', 0)} | "
                     f"medium={summary.get('medium', 0)} | low={summary.get('low', 0)}"
                 )
+            if latest_scan.get("priority_reason"):
+                st.caption(f"  priority_reason={latest_scan.get('priority_reason')}")
     else:
         st.caption("最近记录中暂无 source-ready 项")
 
