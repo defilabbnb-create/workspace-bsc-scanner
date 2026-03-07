@@ -225,8 +225,10 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - 建议：`review_case_by_case_before_move`
   - 第一轮分层建议：analysis（`test_dapp_system.py`、`test_enhanced_analyzer.py`、`test_enhanced_monitor.py`、`test_hybrid_kb.py`、`test_kb_v2.py`、`test_proxy_analysis.py`）、poa（`test_poa_generator.py`、`test_poa_integration.py`）、integration_like（`test_e2e_simplified.py`、`test_production_upgrade.py`）
   - 当前 git 状态补充：analysis / poa 子集当前均为 untracked；`integration_like` 中 `test_e2e_simplified.py` 为 tracked，而 `test_production_upgrade.py` 为 untracked，应避免把这一子类当成同质对象批量处理
+  - 第一轮迁移提示：analysis 子集整体更像历史专题分析/验证 harness（dapp、enhanced monitor、hybrid kb、proxy），宜先迁往 manual-review 或 analysis-lab；poa 子集更像 Foundry/PoA 生成与集成验证残留，宜迁往 manual-suite 或 security-repro 区
   - tracked 项提示：`test_e2e_simplified.py` 已进入单独审查队列；在未确认其与当前主链/验证流程脱钩前，不应按实验残留迁出
   - 单独审查结论（第一轮）：该文件当前更像 Forge/PoA 复现型 E2E harness，而不是普通 root-level demo 脚本；因其为 tracked，暂维持 keep_pending_review，不进入首批迁移桶
+  - 第二轮引用核对：当前未发现它在 cleanup 文档主链里承担常规入口角色，仍按“tracked 但非首批迁移对象”处理
 
 ## P2: referenced but non-core review list
 
