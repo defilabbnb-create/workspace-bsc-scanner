@@ -726,3 +726,35 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 低风险可迁移收益已大体兑现
 - 剩余对象进入尾部高耦合区
 - 下一步默认不再直接迁移剩余 root residue；优先收口、复盘、单独审查
+
+### Tail disposal table (execution follow-up)
+
+| file | git state | current signals | bucket | default action | later landing / note |
+|---|---|---|---|---|---|
+| `test_e2e_simplified.py` | tracked | `forge` / `subprocess.run` / `test/poa/*` | hold | keep in place | only revisit in dedicated tracked review stream |
+| `test_visual_evolution.py` | untracked | `src.telegram_sniper` / `src.async_analyzer` | defer | no move now | review side effects before any relocation |
+| `test_enhanced_monitor.py` | untracked | `src.monitor` | delayed-runtime | no move now | candidate `test/runtime_monitoring/` only after isolated runtime review |
+| `test_proxy_analysis.py` | untracked | `src.bsc_chain` / `src.async_analyzer` | delayed-runtime | no move now | candidate `test/runtime_monitoring/` only after isolated runtime review |
+| `test_production_upgrade.py` | untracked | standalone script shape | delayed-integration | no move now | keep `defer_until_tracked_peer_resolved` |
+| `test_attack_demo.py` | untracked | `src.scanner` / `src.bsc_chain` | delayed-redteam | no move now | candidate `legacy/redteam/` only after separate redteam pass |
+| `test_e2e_redteam.py` | untracked | poa-path + large e2e script body | delayed-redteam | no move now | do not mix with runtime or tracked review |
+| `test_shadow_system.py` | untracked | `src.shadow_scanner` / `src.audit_report` (missing impl) | archive-shadow | no move now | pair-review with `start_shadow_scanner.py` only |
+| `start_shadow_scanner.py` | untracked | `src.shadow_scanner` / `src.audit_report` (missing impl) | archive-shadow | no move now | pair-review with `test_shadow_system.py` only |
+
+### Default next-pass rule
+- 本轮之后，默认先做单独审查而不是继续 move：
+  1. `shadow pair review`：`start_shadow_scanner.py` + `test_shadow_system.py`
+  2. `runtime pair review`：`test_enhanced_monitor.py` + `test_proxy_analysis.py`
+  3. `redteam pair review`：`test_attack_demo.py` + `test_e2e_redteam.py`
+  4. `tracked hold review`：`test_e2e_simplified.py`
+- 在上述审查完成前，不再从剩余 root residue 中默认抽取下一个 real move 对象
+
+### 5-line parallel review closure
+- 已按 `5` 并行完成只读审查：4 条 residue review 线 + 1 条 gateway runtime 复核线。
+- 结论已坐实：
+  - shadow pair：继续归入 `archive-shadow`，不进入运行链
+  - runtime pair：继续归入 `delayed-runtime`，不进入当前 move 流
+  - redteam pair：继续归入 `delayed-redteam`，不单文件硬搬
+  - tracked hold：`test_e2e_simplified.py` 继续 `hold`
+  - gateway runtime：未见 `2026-03-07T13:44:26.670Z` 之后的新 `session file repaired`
+- 由此确认：当前尾部没有新的安全立即迁移对象；默认动作保持为“审查先于迁移”。

@@ -96,3 +96,7 @@
 - 决定：`c88d1e6f-ae6f-4c02-a88b-9c2849b77ad5.jsonl` 的 repeated repair 归因为 OpenClaw 会话写入截断问题，而非本轮 repo cleanup 引入的主链回归
 - 现状：重启 gateway 后，日志未再出现新的 `session file repaired`，当前视为暂时恢复
 - 原因：主链自检持续 PASS，repair 证据集中在主会话 transcript JSONL 的 user message 截断写入
+
+### 19. 尾部处理策略改为“审查先于迁移”
+- 决定：当 5 并行尾部审查确认 shadow / runtime / redteam / tracked-hold 四路都不存在新的安全立即迁移对象后，后续默认动作改为先写回审查结论，不再继续从 root residue 中抽取下一个 move 目标
+- 原因：尾部对象已不是低成本 residue，而是高耦合/缺实现/side-effect 邻近对象，继续 move 的收益风险比已经转差

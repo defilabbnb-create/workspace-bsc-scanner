@@ -1,10 +1,10 @@
 # TASKS_ACTIVE.md
 
 ## doing
-- [ ] 做 cleanup 执行后复盘同步：让 docs / continuity 反映真实执行结果与剩余尾部状态
-- [ ] 对剩余 root residue 二次分层：`可继续迁移 / 延后 / hold / archive-shadow`
+- [ ] 把本轮 5 并行尾部审查结果同步进 docs / continuity / memory
+- [ ] 保持剩余 root residue 不进入直接 move 流，继续按审查流推进
 - [ ] `test_e2e_simplified.py`（tracked）继续保持独立审查流，不并入 untracked cleanup
-- [ ] 继续观察 OpenClaw session transcript repair 是否复发；当前视为重启后已暂时恢复
+- [ ] 继续观察 OpenClaw session transcript repair 是否复发；当前未见 `2026-03-07T13:44:26.670Z` 之后的新 repair
 - [ ] 控制回复长度，避免重复汇报导致上下文膨胀
 
 ## done
@@ -25,21 +25,27 @@
   - `test_hybrid_kb.py`
   - `test_kb_v2.py`
   - `test_high_risk_demo.py`
-- [x] 已确认剩余 root residue 进入尾部高耦合区：`test_attack_demo.py`、`test_e2e_redteam.py`、`test_e2e_simplified.py`、`test_enhanced_monitor.py`、`test_production_upgrade.py`、`test_proxy_analysis.py`、`test_shadow_system.py`、`test_visual_evolution.py`
-- [x] OpenClaw session repair 问题已定位到主会话 transcript 截断写入；重启后当前无新 repair 复发迹象
+- [x] 已完成 5 并行尾部审查：
+  - shadow pair：`start_shadow_scanner.py` + `test_shadow_system.py`
+  - runtime pair：`test_enhanced_monitor.py` + `test_proxy_analysis.py`
+  - redteam pair：`test_attack_demo.py` + `test_e2e_redteam.py`
+  - tracked hold review：`test_e2e_simplified.py`
+  - runtime log check：未见 `2026-03-07T13:44:26.670Z` 之后的新 repair
+- [x] 已再次确认：剩余尾部没有新的安全立即迁移对象
 - [x] `./venv/bin/python scripts/project_self_check.py` 持续通过（含 integration 5/5）
 
 ## dropped
 - [x] 今晚继续直接推进高风险尾部迁移（先不做）
 - [x] 把 runtime / redteam / shadow / tracked integration 残余继续并入当前安全迁移流（已否决）
 - [x] 在 OpenClaw 刚恢复后继续高频 control-ui / reminder 注入实验（先不做）
+- [x] 从剩余 root residue 中继续抽取下一个 real move 对象（本轮已否决）
 
 ## rules
 - 只提交本轮相关文件
 - 不被全仓库脏状态带偏
-- 先复盘同步，再决定是否继续迁移尾部文件
+- 先写回审查结论，再决定是否继续尾部动作
 - tracked 与 untracked 候选必须分开处理
 - docs / continuity 提交与真实文件迁移提交不要混在同一个执行提交里
 - `test_visual_evolution.py` 继续 defer
 - `test_e2e_simplified.py` 继续 hold
-- `test_attack_demo.py` / `test_e2e_redteam.py` / `test_shadow_system.py` 暂不作为下一批默认执行对象
+- `test_attack_demo.py` / `test_e2e_redteam.py` / `test_shadow_system.py` / `start_shadow_scanner.py` 暂不作为下一批默认执行对象
