@@ -180,16 +180,19 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 
 - shadow
   - `test_shadow_system.py`
+  - 建议：`archive_or_isolate_first`
 - redteam / attack
   - `test_attack_demo.py`
   - `test_dapp_attack_demo.py`
   - `test_e2e_redteam.py`
+  - 建议：`isolate_from_main_audits`
 - demo / experimental
   - `test_automation.py`
   - `test_full_automation.py`
   - `test_high_risk_demo.py`
   - `test_mlx_performance.py`
   - `test_visual_evolution.py`
+  - 建议：`move_to_experiments_or_manual_suite`
 - analysis / poa / misc
   - `test_dapp_system.py`
   - `test_e2e_simplified.py`
@@ -201,6 +204,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - `test_poa_integration.py`
   - `test_production_upgrade.py`
   - `test_proxy_analysis.py`
+  - 建议：`review_case_by_case_before_move`
 
 ## P2: referenced but non-core review list
 
@@ -240,7 +244,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 > 进一步提纯后，剩余值得单独跟踪的**活跃非主链引用**主要是：
 > - 入口/启动链：`main.py`、`scan.py`、`start_shadow_scanner.py`
 >   - 现状：`main.py` / `scan.py` 仍承载真实 CLI 入口；`start_shadow_scanner.py` 属于 shadow 子链启动脚本，应与主链隔离看待
->   - 进一步核对：`start_shadow_scanner.py` 当前仍引用 `src.shadow_scanner` / `src.audit_report`，但这两个文件在当前仓库中已不存在，说明该入口本身也已接近历史残留
+>   - 进一步核对：`main.py` 当前同时承载 scanner / monitor / dashboard / vulnerability DB / stress-test 入口，属于主链聚合 CLI；`scan.py` 仍是 scanner / batch / monitor 的兼容式轻量 CLI；`start_shadow_scanner.py` 当前仍引用 `src.shadow_scanner` / `src.audit_report`，但这两个文件在当前仓库中已不存在，说明该入口本身也已接近历史残留
 >   - shadow 相关残留当前表现为“入口/测试仍在、实现已缺失”：`start_shadow_scanner.py` / `test_shadow_system.py` 仍存在，而实现侧 `src.shadow_scanner.py` / `src.audit_report.py` 已不存在
 > - 辅助运维脚本：`scripts/optimize_memory.py`、`scripts/setup_testnet.py`
 > - 根目录零散实验/验证脚本：`test_*.py`
