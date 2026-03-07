@@ -555,3 +555,33 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - `wave3` 不得与 defer 项同批
 - tracked hold 项必须进入独立审查流
 - 回退优先级：只回退当前 wave 涉及文件；若创建了新目录，仅在空目录时移除
+
+## Wave1 command draft (docs-only)
+
+### target
+- `test_mlx_performance.py` -> `scripts/benchmarks/mlx/test_mlx_performance.py`
+
+### preconditions
+- 当前确认：`test_mlx_performance.py` 为 untracked 且未被 ignore
+- 当前确认：`scripts/` 已存在，但 `scripts/benchmarks/` 与 `scripts/benchmarks/mlx/` 尚不存在
+- 当前信号：文件内容围绕 `BASE_URL = http://localhost:1234`、并发压测、结构化输出，符合 bench utility 判断
+
+### command sketch
+1. `mkdir -p scripts/benchmarks/mlx`
+2. `mv test_mlx_performance.py scripts/benchmarks/mlx/test_mlx_performance.py`
+3. `grep -RIn -- "test_mlx_performance.py" .`
+4. `./venv/bin/python -m py_compile scripts/benchmarks/mlx/test_mlx_performance.py`
+5. `git add scripts/benchmarks/mlx/test_mlx_performance.py`
+6. `git commit -m "chore: relocate mlx performance bench script"`
+
+### rollback sketch
+1. `mv scripts/benchmarks/mlx/test_mlx_performance.py test_mlx_performance.py`
+2. `rmdir scripts/benchmarks/mlx`（仅空目录）
+3. `rmdir scripts/benchmarks`（仅空目录）
+4. `git restore --staged scripts/benchmarks/mlx/test_mlx_performance.py`（若只做过暂存）
+
+### post-move minimal validation
+- 确认新路径存在且 root 旧路径消失
+- `grep` 结果仅剩文档/预期引用
+- `py_compile` 通过
+- staging 区无无关文件
