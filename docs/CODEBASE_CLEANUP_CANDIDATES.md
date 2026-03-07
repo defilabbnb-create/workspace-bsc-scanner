@@ -537,3 +537,21 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 6. 迁移后只做最小相关验证（如 `py_compile` / focused grep）
 7. 保持单提交边界，避免把目录创建、家族移动、其他 residue 混进同一次提交
 8. 预先定义回退方式；untracked 候选应保持可立即撤销
+
+## One-page execution map (docs-only)
+
+| Phase | Candidate | Mode | Proposed landing | Gate | Note |
+|---|---|---|---|---|---|
+| wave1 | `test_mlx_performance.py` | single-file pilot | `scripts/benchmarks/mlx/` | untracked + bench boundary clear | lowest coupling |
+| wave2a | `test_automation.py` | automation family start | `legacy/experiments/assistant_automation/` | only after wave1 clean close | small same-family residue |
+| wave2b | `test_full_automation.py` | automation family follow-up | `legacy/experiments/assistant_automation/` | follow wave2a, keep same family | larger same-family body |
+| wave3 | `test_dapp_attack_demo.py` | redteam isolated simulation | `legacy/redteam/` | only after wave1+wave2 | clearer boundary than other redteam files |
+| defer | `test_visual_evolution.py` | delayed | `legacy/experiments/telegram_visual/` | wait for side-effect review | telegram + async coupling |
+| hold | `test_e2e_simplified.py` | tracked review path | `test/poa/` or `security-repro/e2e/` | separate tracked review | forge/poa-adjacent tracked file |
+
+### commit / rollback notes
+- `wave1` 应保持单提交
+- `wave2a` 与 `wave2b` 可拆成两个提交；若未来合并，也必须保持单 family 边界
+- `wave3` 不得与 defer 项同批
+- tracked hold 项必须进入独立审查流
+- 回退优先级：只回退当前 wave 涉及文件；若创建了新目录，仅在空目录时移除
