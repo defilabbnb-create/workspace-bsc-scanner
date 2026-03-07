@@ -516,3 +516,24 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 2. automation family 再作为第二波单家族处理
 3. 若后续真实迁移，优先 `test_automation.py` 再 `test_full_automation.py`
 4. 仍保持单提交、单家族、单落点
+
+## Third-wave / defer boundary (docs-only)
+
+### defer: `test_visual_evolution.py`
+- 原因：当前直接触达 `src.telegram_sniper` 与 `src.async_analyzer`，属于 messaging/async side-effect 邻近区
+- 判断：虽然仍是 untracked，但不应与 automation residue 同批，也不适合作为首三刀样板
+
+### candidate for wave3: `test_dapp_attack_demo.py`
+- 原因：当前表现为独立攻击模拟脚本（lending / dex / staking），边界比 `test_attack_demo.py` / `test_e2e_redteam.py` 更清晰
+- 前置条件：需在 wave1（mlx bench）与 wave2（automation family）都 clean 收口后，才进入第三波
+- 倾向落点：`legacy/redteam/`
+
+## Unified cleanup preflight checklist (docs-only)
+1. 确认目标文件已进入 active cleanup doc 且 bucket 已明确定义
+2. 确认 tracked / untracked 状态，不混批处理
+3. 确认目标落点与父目录策略（已有目录优先）
+4. 确认本次只处理单文件或单家族，不跨 family 混批
+5. 在真实迁移前检查 root-level 文本引用
+6. 迁移后只做最小相关验证（如 `py_compile` / focused grep）
+7. 保持单提交边界，避免把目录创建、家族移动、其他 residue 混进同一次提交
+8. 预先定义回退方式；untracked 候选应保持可立即撤销
