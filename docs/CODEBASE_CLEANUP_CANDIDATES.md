@@ -428,3 +428,33 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 当前文档中的 `experiments/*`、`manual-suite/*`、`analysis-lab/*`、`security-repro/*`、`archive/*` 均为建议落点命名，不代表这些目录已创建。
 - 在进入真实迁移动作前，应先确认是否采用这些目录名，避免文档先行制造新的结构漂移。
 - 当前仓库已存在可承载历史/实验内容的目录族：`legacy/`、`reports/`、`docs/`、`test/`、`tests/`、`scripts/`；若后续不想引入新顶级目录，可优先考虑在既有结构下收容。
+
+## Migration rehearsal table (docs-only)
+
+### demo / experimental
+- `test_automation.py` -> `legacy/experiments/assistant_automation/` (`rehearse_move_only`)
+- `test_full_automation.py` -> `legacy/experiments/assistant_automation/` (`rehearse_move_only`)
+- `test_mlx_performance.py` -> `scripts/benchmarks/mlx/` (`rehearse_move_only`)
+- `test_visual_evolution.py` -> `legacy/experiments/telegram_visual/` (`rehearse_move_only`)
+- `test_high_risk_demo.py` -> `test/manual_demos/scanner/` (`rehearse_move_only`)
+
+### analysis
+- `test_dapp_system.py` -> `legacy/analysis/dapp/` (`rehearse_move_only`)
+- `test_enhanced_analyzer.py` -> `legacy/analysis/dapp/` (`rehearse_move_only`)
+- `test_enhanced_monitor.py` -> `test/runtime_monitoring/` (`rehearse_move_only`)
+- `test_proxy_analysis.py` -> `test/runtime_monitoring/` (`rehearse_move_only`)
+- `test_hybrid_kb.py` -> `legacy/analysis/kb_evolution/` (`rehearse_move_only`)
+- `test_kb_v2.py` -> `legacy/analysis/kb_evolution/` (`rehearse_move_only`)
+
+### poa / redteam
+- `test_poa_generator.py` -> `test/poa/` (`rehearse_move_only`)
+- `test_poa_integration.py` -> `test/poa/` (`rehearse_move_only`)
+- `test_attack_demo.py` -> `legacy/redteam/` (`rehearse_move_only`)
+- `test_dapp_attack_demo.py` -> `legacy/redteam/` (`rehearse_move_only`)
+- `test_e2e_redteam.py` -> `test/redteam/` (`rehearse_move_only`)
+
+### tracked / special
+- `test_e2e_simplified.py` -> `test/poa/` or `security-repro/e2e/` (`keep_pending_review`)
+- `test_production_upgrade.py` -> `legacy/analysis/` or `test/manual_demos/` (`defer_until_tracked_peer_resolved`)
+- `test_shadow_system.py` -> `archive/shadow-residue/` (`archive_only_if_needed`)
+- `start_shadow_scanner.py` -> `archive/shadow-residue/` (`archive_only_if_needed`)
