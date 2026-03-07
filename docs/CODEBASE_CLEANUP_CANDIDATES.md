@@ -204,6 +204,11 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 > - 测试与验证：`tests/*`、`test_*.py`、`scripts/test_*.py`
 > - 运维脚本：`scripts/db_daemon.py`、`scripts/elite_daemon.py`、`scripts/monitor_memory.py`
 >
+> 进一步提纯后，剩余值得单独跟踪的**活跃非主链引用**主要是：
+> - 入口/启动链：`main.py`、`scan.py`、`start_shadow_scanner.py`
+> - 辅助运维脚本：`scripts/optimize_memory.py`、`scripts/setup_testnet.py`
+> - 根目录零散实验/验证脚本：`test_*.py`
+>
 > 结论：P2 清单当前更适合作为“待复核历史依赖 + 少量活跃非主链依赖”的混合列表使用。
 
 - `src/agents/base_agent.py`
