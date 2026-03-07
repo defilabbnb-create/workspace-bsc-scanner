@@ -189,6 +189,7 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 - 测试仍在：`test_shadow_system.py`
 - 实现缺失：`src/shadow_scanner.py`、`src/audit_report.py`
 - 当前 git 状态：上述 4 个路径当前都不是 tracked 主线文件
+- 目标落点建议：若后续确需保留历史残留，可统一归档到 `archive/shadow-residue/`；当前不建议为其创建新的运行面
 - 判断：该链路当前属于“入口/测试残留，但实现已缺失”的近失效子链，应优先从主链 cleanup 视野中隔离。
 
 ## P2B: root test migration candidates
@@ -201,6 +202,8 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - `test_dapp_attack_demo.py`
   - `test_e2e_redteam.py`
   - 建议：`isolate_from_main_audits`
+  - 当前状态：上述文件当前存在且均为 untracked，不应混入主链验证/展示路径
+  - 第一轮迁移提示：偏攻防演示/红队复现 harness，宜迁往 `security-repro/redteam/` 或 `manual-suite/redteam-demos/`
 - demo / experimental
   - `test_automation.py`
   - `test_full_automation.py`
@@ -416,3 +419,8 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
   - ref by `test_kb_v2.py`
 - `tests/stress_test.py`
   - ref by `main.py`
+
+## Landing-zone note
+
+- 当前文档中的 `experiments/*`、`manual-suite/*`、`analysis-lab/*`、`security-repro/*`、`archive/*` 均为建议落点命名，不代表这些目录已创建。
+- 在进入真实迁移动作前，应先确认是否采用这些目录名，避免文档先行制造新的结构漂移。
