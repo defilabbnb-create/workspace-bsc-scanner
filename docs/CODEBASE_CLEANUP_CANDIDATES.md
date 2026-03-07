@@ -199,7 +199,12 @@ Generated automatically to support phased cleanup before deep repo-wide self-che
 > - `src/validator.py <- src/enhanced_poa_generator.py`
 > - `src/vulnerability_kb_v2.py <- expand_vulnerability_db.py` / `src/comprehensive_vulnerability_db.py`
 >
-> 结论：P2 清单当前更适合作为“待复核历史依赖”而不是“已确认活跃依赖”使用。
+> 当前仍可确认的**真实存在引用**主要集中在：
+> - 主链/运行时：`src/orchestrator/*`、`src/monitor.py`、`src/scanner.py`、`src/agents/*`
+> - 测试与验证：`tests/*`、`test_*.py`、`scripts/test_*.py`
+> - 运维脚本：`scripts/db_daemon.py`、`scripts/elite_daemon.py`、`scripts/monitor_memory.py`
+>
+> 结论：P2 清单当前更适合作为“待复核历史依赖 + 少量活跃非主链依赖”的混合列表使用。
 
 - `src/agents/base_agent.py`
   - ref by `src/orchestrator/master_orchestrator.py`
