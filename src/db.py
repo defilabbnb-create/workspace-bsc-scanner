@@ -1,9 +1,14 @@
 """SQLite 存储 - 扫描结果持久化"""
 import json
-import sqlite3
 import logging
+import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
+
+from pydantic import ValidationError
+
 from .config import Config
+from .schemas import ScanReportModel, LatestScanModel
 
 log = logging.getLogger(__name__)
 
@@ -12,6 +17,24 @@ class Database:
     def __init__(self, db_path=None):
         self.db_path = str(db_path or Config.DB_PATH)
         self._init_db()
+
+    def _rescan_queue_path(self) -> Path:
+        return Path(self.db_path).resolve().parent / "rescan_queue.txt"
+
+    def queue_rescan(self, address: str, reason: str) -> None:
+        """将地址加入增量重扫队列。"""
+        normalized = (address or "").strip().lower()
+        if not normalized:
+            return
+        queue_path = self._rescan_queue_path()
+        queue_path.parent.mkdir(parents=True, exist_ok=True)
+        existing: list[str] = []
+        if queue_path.exists():
+            existing = [line.strip().lower() for line in queue_path.read_text(encoding="utf-8", errors="ignore").splitlines() if line.strip()]
+        if normalized not in existing:
+            existing.append(normalized)
+            queue_path.write_text("\n".join(existing), encoding="utf-8")
+        log.warning("queued rescan for %s: %s", normalized, reason)
     
     def _init_db(self):
         with self._conn() as conn:
@@ -83,31 +106,39 @@ class Database:
         约定：`scans` 表保留完整 report_json 用于归档/兼容；
         仪表盘和生命周期展示优先读取 `observed_contracts.metadata.latest_scan`。
         """
-        s = report.get("summary") or report.get("severity_breakdown", {})
-        scan_time = report.get("scan_time") or report.get("timestamp") or datetime.now(timezone.utc).isoformat()
-        contract_name = report.get("contract_name") or report.get("name", "")
+        try:
+            normalized = ScanReportModel.model_validate(report or {}).normalized_dump()
+        except ValidationError as exc:
+            address = (report or {}).get("address", "") if isinstance(report, dict) else ""
+            self.queue_rescan(address, f"save_scan schema reject: {exc}")
+            raise
+        address = normalized["address"]
+        s = normalized.get("summary") or {}
+        scan_time = normalized["scan_time"]
+        contract_name = normalized.get("contract_name", "")
         with self._conn() as conn:
             cur = conn.execute(
                 """INSERT INTO scans 
                    (address, contract_name, risk_score, risk_level, total_findings,
                     critical_count, high_count, medium_count, report_json, scan_time)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (report["address"], contract_name,
-                 report["risk_score"], report["risk_level"], report["total_findings"],
+                (address, contract_name,
+                 normalized.get("risk_score", 0), normalized.get("risk_level", "UNKNOWN"), normalized.get("total_findings", 0),
                  s.get("critical", 0), s.get("high", 0), s.get("medium", 0),
-                 json.dumps(report, ensure_ascii=False), scan_time)
+                 json.dumps(normalized, ensure_ascii=False), scan_time)
             )
             scan_id = cur.lastrowid
-            
-            for f in report.get("findings", []):
+            normalized["scan_id"] = scan_id
+            for f in normalized.get("findings", []):
+                finding = f or {}
                 conn.execute(
                     """INSERT INTO findings 
                        (scan_id, rule_id, severity, description, line, code, recommendation)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (scan_id, f["rule_id"], f["severity"], f["description"],
-                     str(f.get("line", "")), f.get("code", ""), f.get("recommendation", ""))
+                    (scan_id, finding.get("rule_id", "unknown"), finding.get("severity", "unknown"), finding.get("description", ""),
+                     str(finding.get("line", "")), finding.get("code", ""), finding.get("recommendation", ""))
                 )
-            
+
             return scan_id
     
     def get_leaderboard(self, limit=20) -> list[dict]:
@@ -398,10 +429,11 @@ class Database:
 
     def update_observed_contract_scan_result(self, address: str, scan_status: str, scan_result: dict | None = None) -> None:
         """更新观测合约的扫描结果摘要"""
+        normalized_address = (address or "").strip().lower()
         with self._conn() as conn:
             row = conn.execute(
                 "SELECT metadata_json FROM observed_contracts WHERE address = ?",
-                (address,),
+                (normalized_address,),
             ).fetchone()
             metadata = {}
             if row:
@@ -411,37 +443,32 @@ class Database:
                     metadata = {}
             result_payload = scan_result or {}
             if result_payload:
-                scan_time = result_payload.get("scan_time") or result_payload.get("timestamp") or datetime.now(timezone.utc).isoformat()
-                summary = result_payload.get("summary") or result_payload.get("severity_breakdown") or {}
-                metadata["latest_scan"] = {
-                    "risk_score": result_payload.get("risk_score", 0),
-                    "risk_level": result_payload.get("risk_level", "UNKNOWN"),
-                    "total_findings": result_payload.get("total_findings", 0),
-                    "scan_id": result_payload.get("scan_id"),
-                    "scan_time": scan_time,
-                    "timestamp": scan_time,
-                    "summary": summary,
-                    "contract_name": result_payload.get("contract_name") or result_payload.get("name", metadata.get("contract_name", "")),
-                    "capability_coverage": result_payload.get("capability_coverage", {}),
-                    "degraded_flags": result_payload.get("degraded_flags", []),
-                    "priority_level": result_payload.get("priority_level", metadata.get("priority", "NORMAL")),
-                    "priority_reason": result_payload.get("priority_reason", metadata.get("priority_reason", "")),
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }
-                metadata["contract_name"] = result_payload.get("contract_name") or result_payload.get("name", metadata.get("contract_name", ""))
-                metadata["priority"] = result_payload.get("priority_level", metadata.get("priority", "NORMAL"))
-                metadata["priority_reason"] = result_payload.get("priority_reason", metadata.get("priority_reason", ""))
-                metadata["monitor_context"] = {
-                    **(metadata.get("monitor_context") or {}),
-                    "priority": result_payload.get("priority_level", metadata.get("priority", "NORMAL")),
-                    "reason": result_payload.get("priority_reason", metadata.get("priority_reason", "")),
-                }
-                metadata["lifecycle_state"] = metadata.get("lifecycle_state") or "source-ready"
+                try:
+                    normalized = ScanReportModel.model_validate(result_payload).normalized_dump()
+                except ValidationError as exc:
+                    self.queue_rescan(normalized_address, f"latest_scan schema reject: {exc}")
+                    metadata["latest_scan_invalid"] = {
+                        "reason": str(exc),
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                else:
+                    latest_scan = LatestScanModel.from_scan_result(normalized, metadata).model_dump(mode="python")
+                    metadata["latest_scan"] = latest_scan
+                    metadata["contract_name"] = latest_scan.get("contract_name", metadata.get("contract_name", ""))
+                    metadata["priority"] = latest_scan.get("priority_level", metadata.get("priority", "NORMAL"))
+                    metadata["priority_reason"] = latest_scan.get("priority_reason", metadata.get("priority_reason", ""))
+                    metadata["monitor_context"] = {
+                        **(metadata.get("monitor_context") or {}),
+                        "priority": latest_scan.get("priority_level", metadata.get("priority", "NORMAL")),
+                        "reason": latest_scan.get("priority_reason", metadata.get("priority_reason", "")),
+                    }
+                    metadata["lifecycle_state"] = metadata.get("lifecycle_state") or "source-ready"
+                    metadata.pop("latest_scan_invalid", None)
             conn.execute(
                 """UPDATE observed_contracts
                    SET scan_status = ?, metadata_json = ?
                    WHERE address = ?""",
-                (scan_status, json.dumps(metadata, ensure_ascii=False), address),
+                (scan_status, json.dumps(metadata, ensure_ascii=False), normalized_address),
             )
 
     def get_pending_source_contracts(self, limit: int = 50) -> list[dict]:

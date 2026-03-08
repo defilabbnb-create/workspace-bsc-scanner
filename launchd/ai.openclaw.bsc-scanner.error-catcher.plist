@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.openclaw.bsc-scanner.error-catcher</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>/Users/v188/workspace-bsc-scanner/scripts/run_error_catcher_daemon.sh</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>WorkingDirectory</key>
+  <string>/Users/v188/workspace-bsc-scanner</string>
+  <key>StandardOutPath</key>
+  <string>/Users/v188/workspace-bsc-scanner/data/error_catcher_launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/v188/workspace-bsc-scanner/data/error_catcher_launchd.err.log</string>
+</dict>
+</plist>
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/ai.openclaw.bsc-scanner.error-catcher.plist 2>/dev/null || true
+cp launchd/ai.openclaw.bsc-scanner.error-catcher.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.openclaw.bsc-scanner.error-catcher.plist
+launchctl kickstart -k gui/$(id -u)/ai.openclaw.bsc-scanner.error-catcher
+sleep 2
+launchctl list | grep ai.openclaw.bsc-scanner.error-catcher || true

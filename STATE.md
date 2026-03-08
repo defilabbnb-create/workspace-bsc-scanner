@@ -23,7 +23,7 @@ P0 主线：BSC Scanner 报告 schema 与主显示链路收敛：
 - 已完成 5 并行尾部审查，确认剩余对象没有新的安全立即迁移入口
 - 当前剩余 root residue 已进入尾部高耦合区：`test_attack_demo.py`、`test_e2e_redteam.py`、`test_e2e_simplified.py`、`test_enhanced_monitor.py`、`test_production_upgrade.py`、`test_proxy_analysis.py`、`test_shadow_system.py`、`test_visual_evolution.py`，以及 shadow 配对项 `start_shadow_scanner.py`
 - OpenClaw transcript repair 目前未见 `2026-03-07T13:44:26.670Z` 之后的新 repair 记录
-- 前端修复已进入单写入执行：本轮只处理 `src/dashboard_enhanced.py`、`src/dashboard.py`、`src/db.py`，目标是先消除 Streamlit 崩溃点，再统一暗黑 UI 层级与空态/错误态
+- 前端修复已进入第二轮单写入精修：在 `df255bf` 基础上继续压缩信息噪音、统一指标卡/expander 层级、优化暗黑视觉密度，不改动主链字段契约
 
 ## 当前 blocker
 - 仓库噪音极大，存在大量 untracked / 历史实验文件，必须精准提交
@@ -33,17 +33,15 @@ P0 主线：BSC Scanner 报告 schema 与主显示链路收敛：
 - `start_shadow_scanner.py` / `test_shadow_system.py` 子链实现缺失，不适合作为健康运行链看待
 
 ## 下一步
-1. 修复 `dashboard_enhanced.py` 中 `None` / 空结果 / 直接索引导致的崩溃点
-2. 修复 `db.py` 中 observed scan result 回写的空结果保护
-3. 统一暗黑样式、指标卡、空态/错误态与窄屏布局
-4. 跑前端相关验证 + `scripts/project_self_check.py`
-5. 仅暂存本轮前端相关文件并提交
+1. 收敛首页 leaderboard / 最近扫描区的视觉密度与风险标识
+2. 收敛实时采集 / 合约分类区的 expander 标题和信息分层
+3. 跑前端相关验证 + `scripts/project_self_check.py`
+4. 仅暂存本轮前端相关文件并提交第二轮 UI 精修 commit
 
 ## 本轮只应关注文件
-- `src/dashboard_enhanced.py`
-- `src/dashboard.py`
+- `scripts/ui_probe.py`
+- `scripts/project_self_check.py`
 - `src/db.py`
+- `src/historical_scanner.py`
 - `STATE.md`
-- `TASKS_ACTIVE.md`
-- `DECISIONS.md`
 - `memory/2026-03-08.md`
