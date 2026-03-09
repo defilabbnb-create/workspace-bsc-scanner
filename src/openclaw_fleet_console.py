@@ -306,6 +306,38 @@ def issue_badge(online_status: str, warn: int, critical: int) -> str:
     return "ok"
 
 
+def build_conflict_findings(machines: list[dict]) -> list[str]:
+    findings: list[str] = []
+    simulated = [m for m in machines if "simulated" in (m.get("tags") or [])]
+    shared_host = [m for m in machines if "shared-host" in (m.get("tags") or [])]
+    loopback = [m for m in machines if str((m.get("provider") or {}).get("base_url") or "").startswith("http://127.0.0.1")]
+
+    if len(shared_host) >= 2:
+        findings.append(
+            "检测到多台共享宿主测试机：" + "、".join(m.get("machine_name", "unknown") for m in shared_host)
+            + "。这些实例共享同一宿主资源，不能代表真实物理隔离。"
+        )
+    elif shared_host:
+        findings.append(
+            f"{shared_host[0].get('machine_name')} 当前为共享宿主实例，适合联调，不适合作为真实独立机器结论。"
+        )
+
+    if simulated:
+        findings.append(
+            "模拟节点已启用：" + "、".join(m.get("machine_id", "unknown") for m in simulated)
+            + "。请在正式切换前迁移到独立物理机或独立虚拟机。"
+        )
+
+    if len(loopback) >= 2:
+        findings.append(
+            "多台 Fleet 节点当前使用 127.0.0.1 回环地址作为 API 基址，说明它们仍处于本机多实例模式。"
+        )
+
+    if not findings:
+        findings.append("当前未发现明显的共享宿主或模拟节点冲突信号。")
+    return findings
+
+
 def render_status_page() -> None:
     summary = safe_get("/api/fleet/summary")
     data = safe_get("/api/fleet/machines")
@@ -329,6 +361,10 @@ def render_status_page() -> None:
                 f"{item.get('machine_name')}（{zh(item.get('role'))}）· 最近可见 {time_ago(item.get('last_seen', ''))} · "
                 + "；".join(item.get("issues", []))
             )
+
+    st.markdown("### 共享宿主 / 模拟冲突检查")
+    for finding in build_conflict_findings(data.get("machines", [])):
+        st.info(finding)
 
     for machine in data.get("machines", []):
         badge = issue_badge(
@@ -405,7 +441,10 @@ def render_chat_page() -> None:
     left, middle, right = st.columns([1.05, 1.15, 2.5])
     with left:
         panel("目标机器", "这里显示当前所选机器、角色、在线状态与模型信息。")
-        flag_html = ''.join([f"<span class='pill warn'>{flag}</span>" for flag in machine_flags(selected_machine)])
+        flags = machine_flags(selected_machine)
+        if flags:
+            st.warning("该目标属于模拟/共享宿主环境，适合联调，不代表真实独立物理机。")
+        flag_html = ''.join([f"<span class='pill warn'>{flag}</span>" for flag in flags])
         st.markdown(
             f"<span class='pill'>{selected_machine.get('machine_name')}</span>"
             f"<span class='pill'>{zh(selected_machine.get('role'))}</span>"
