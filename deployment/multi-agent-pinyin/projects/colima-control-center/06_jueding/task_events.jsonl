@@ -16,4 +16,7 @@
 {"ts":"2026-03-10T07:23:00+08:00","task_id":"task-008A","event":"dispatched","run_id":"138bf567-1abb-4b57-936f-7ee1fd76cc75","session_key":"agent:main:subagent:81ba573a-99de-4c54-acb7-5d239b06a95b","model":"omlx-122b"}
 {"ts":"2026-03-10T07:24:19+08:00","task_id":"task-008A","event":"accepted","session_key":"agent:main:subagent:81ba573a-99de-4c54-acb7-5d239b06a95b"}
 {"ts":"2026-03-10T07:24:19+08:00","task_id":"task-008A","event":"invalid_completion","reason":"ack_only_completion"}
+{"ts":"2026-03-10T07:36:00+08:00","task_id":"task-006B","event":"redispatched","run_id":"fbade912-871f-4d8e-abfb-b4cb43b2715a","session_key":"agent:main:subagent:34085112-c4cf-4dc8-9eed-708927d6af9f","mode":"run_with_file_ack"}
+{"ts":"2026-03-10T07:36:00+08:00","task_id":"task-008A","event":"redispatched","run_id":"52f6b6a0-6a64-447a-8723-631cf844b89f","session_key":"agent:main:subagent:e9608f62-64ab-48e5-a48c-910d09556e93","mode":"run_with_file_ack"}
 {"ts":"2026-03-10T07:17:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008A"]}
+{"ts":"2026-03-10T07:40:29+08:00","task_id":"task-006B","event":"running"}

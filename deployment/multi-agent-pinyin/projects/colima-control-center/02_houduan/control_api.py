@@ -77,17 +77,44 @@ def status_overview() -> dict[str, Any]:
 
 @app.get("/api/status/containers")
 def status_containers() -> dict[str, Any]:
-    return get_containers_status()
+    """获取容器状态，带降级处理"""
+    try:
+        return get_containers_status()
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to get containers: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"error": str(exc)},
+        }
 
 
 @app.get("/api/status/storage")
 def status_storage() -> dict[str, Any]:
-    return get_storage_status()
+    """获取存储状态，带降级处理"""
+    try:
+        return get_storage_status()
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to get storage: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"error": str(exc)},
+        }
 
 
 @app.get("/api/status/network")
 def status_network() -> dict[str, Any]:
-    return get_network_status()
+    """获取网络状态，带降级处理"""
+    try:
+        return get_network_status()
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to get network: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"error": str(exc)},
+        }
 
 
 @app.get("/api/status/health")
@@ -97,32 +124,86 @@ def status_health() -> dict[str, Any]:
 
 @app.get("/api/status/logs")
 def status_logs(name: str = Query(...), tail: int = Query(120)) -> dict[str, Any]:
-    return get_logs(name=name, tail=tail)
+    """获取容器日志，带降级处理"""
+    try:
+        return get_logs(name=name, tail=tail)
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to get logs: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"name": name, "error": str(exc)},
+        }
 
 
 @app.post("/api/control/refresh")
 def control_refresh() -> dict[str, Any]:
-    return clear_cache()
+    """刷新缓存，带降级处理"""
+    try:
+        return clear_cache()
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to clear cache: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"error": str(exc)},
+        }
 
 
 @app.post("/api/control/container/start")
 def control_container_start(payload: ContainerActionRequest) -> dict[str, Any]:
-    return _run(["docker", "start", payload.name])
+    """启动容器，带降级处理"""
+    try:
+        return _run(["docker", "start", payload.name])
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to start container: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"command": f"docker start {payload.name}", "error": str(exc)},
+        }
 
 
 @app.post("/api/control/container/stop")
 def control_container_stop(payload: ContainerActionRequest) -> dict[str, Any]:
-    return _run(["docker", "stop", payload.name])
+    """停止容器，带降级处理"""
+    try:
+        return _run(["docker", "stop", payload.name])
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to stop container: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"command": f"docker stop {payload.name}", "error": str(exc)},
+        }
 
 
 @app.post("/api/control/container/restart")
 def control_container_restart(payload: ContainerActionRequest) -> dict[str, Any]:
-    return _run(["docker", "restart", payload.name])
+    """重启容器，带降级处理"""
+    try:
+        return _run(["docker", "restart", payload.name])
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to restart container: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"command": f"docker restart {payload.name}", "error": str(exc)},
+        }
 
 
 @app.post("/api/control/acceptance/run")
 def control_acceptance_run() -> dict[str, Any]:
-    return _run(ACCEPTANCE_COMMAND, timeout=120)
+    """运行 acceptance 测试，带降级处理"""
+    try:
+        return _run(ACCEPTANCE_COMMAND, timeout=120)
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"failed to run acceptance: {exc}",
+            "updated_at": int(time.time()),
+            "data": {"command": " ".join(ACCEPTANCE_COMMAND), "error": str(exc)},
+        }
 
 
 @app.get("/healthz")
