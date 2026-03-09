@@ -14,7 +14,7 @@ import requests
 import streamlit as st
 
 API_BASE = os.getenv("OPENCLAW_FLEET_API", "http://127.0.0.1:8765")
-AUTO_REFRESH_SECONDS = int(os.getenv("OPENCLAW_FLEET_REFRESH", "20"))
+AUTO_REFRESH_SECONDS = int(os.getenv("OPENCLAW_FLEET_REFRESH", "45"))
 HTTP = requests.Session()
 HTTP.trust_env = False
 
@@ -94,7 +94,7 @@ def inject_styles() -> None:
             padding-top: 1rem;
             max-width: 1500px;
         }
-        .hero-card, .panel-card, .metric-card {
+        .hero-card, .panel-card, .metric-card, .glass-note {
             background: var(--panel);
             border: 1px solid var(--border);
             border-radius: 20px;
@@ -159,10 +159,26 @@ def inject_styles() -> None:
         .pill.warn { border-color: rgba(245,158,11,.32); color: #fde68a; }
         .pill.bad { border-color: rgba(239,68,68,.32); color: #fecaca; }
         .machine-card {
-            background: linear-gradient(180deg, rgba(15,23,42,.94), rgba(15,23,42,.82));
-            border: 1px solid rgba(148,163,184,.12);
+            background: linear-gradient(180deg, rgba(15,23,42,.96), rgba(15,23,42,.82));
+            border: 1px solid rgba(96,165,250,.12);
             border-radius: 22px;
             padding: 1rem 1.05rem;
+            margin-bottom: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .machine-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(56,189,248,.04), transparent);
+            pointer-events: none;
+        }
+        .glass-note {
+            background: linear-gradient(180deg, rgba(8,13,25,.88), rgba(8,13,25,.72));
+            border: 1px solid rgba(148,163,184,.12);
+            border-radius: 18px;
+            padding: .95rem 1rem;
             margin-bottom: 1rem;
         }
         .machine-name {
@@ -213,6 +229,12 @@ def inject_styles() -> None:
         }
         div[data-testid="stAlert"] {
             border-radius: 16px;
+            border: 1px solid rgba(148,163,184,.12);
+        }
+        .page-tip-title {
+            font-weight: 800;
+            color: var(--text-1);
+            margin-bottom: .25rem;
         }
         </style>
         """,
@@ -223,6 +245,13 @@ def inject_styles() -> None:
 def hero(title: str, desc: str) -> None:
     st.markdown(
         f'<div class="hero-card"><div class="hero-title">{title}</div><div class="muted">{desc}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def page_tip(title: str, desc: str) -> None:
+    st.markdown(
+        f'<div class="glass-note"><div class="page-tip-title">{title}</div><div class="muted">{desc}</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -279,13 +308,16 @@ def time_ago(value: str) -> str:
         return value
 
 
-def maybe_auto_refresh() -> None:
-    if not st.session_state.get("fleet_auto_refresh", True):
+def maybe_auto_refresh(page: str) -> None:
+    if page != PAGE_STATUS:
+        return
+    if not st.session_state.get("fleet_auto_refresh", False):
         return
     last = st.session_state.get("fleet_last_refresh_ts", 0.0)
     now = time.time()
     if now - last >= AUTO_REFRESH_SECONDS:
         st.session_state["fleet_last_refresh_ts"] = now
+        cached_get.clear()
         if st.session_state.get("fleet_first_render_done"):
             st.rerun()
         st.session_state["fleet_first_render_done"] = True
@@ -347,6 +379,7 @@ def render_status_page() -> None:
     summary = safe_get("/api/fleet/summary")
     data = safe_get("/api/fleet/machines")
     hero("状态总览", "统一查看主机、测试机、正式机的 OpenClaw 健康状态，突出异常、在线率与最近心跳。")
+    page_tip("刷新策略", "状态页默认不自动刷新，避免整页频繁重载。需要时可在左侧手动开启自动刷新。")
     if data.get("error"):
         st.error(data["error"])
         return
@@ -399,6 +432,7 @@ def render_status_page() -> None:
 def render_machines_page() -> None:
     data = safe_get("/api/fleet/machines")
     hero("机器资产", "集中查看每台 OpenClaw 机器的地址、角色、模型、沙箱与安全状态。")
+    page_tip("资产视图", "这里偏静态展示，适合查看机器标签、角色和部署属性，不需要频繁自动刷新。")
     if data.get("error"):
         st.error(data["error"])
         return
@@ -429,6 +463,7 @@ def render_machines_page() -> None:
 
 def render_chat_page() -> None:
     hero("聊天面板", "支持按机器切换会话，查看消息历史，并把消息直接发到目标机器。")
+    page_tip("使用建议", "聊天页不做整页自动刷新，避免输入时被打断。发送消息后会只刷新当前会话。")
     machines = get_machine_options()
     if not machines:
         st.error("无法加载机器列表")
@@ -521,6 +556,7 @@ def render_chat_page() -> None:
 
 def render_infra_page() -> None:
     hero("基础设施", "查看指定机器的 Colima、Docker、容器状态，并执行启动、停止、重启等控制。")
+    page_tip("操作提示", "基础设施页涉及启动/停止动作，默认不自动刷新，避免页面在操作过程中跳动。")
     machines = get_machine_options()
     if not machines:
         st.error("无法加载机器列表")
@@ -577,7 +613,6 @@ def render_infra_page() -> None:
 
 
 inject_styles()
-maybe_auto_refresh()
 
 with st.sidebar:
     st.title("🛰️ OpenClaw 多机控制台")
@@ -585,14 +620,16 @@ with st.sidebar:
     page = st.radio("导航", PAGE_OPTIONS, label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"接口地址：{API_BASE}")
-    st.caption(f"自动刷新周期：{AUTO_REFRESH_SECONDS} 秒")
-    auto_refresh = st.toggle("开启自动刷新", value=st.session_state.get("fleet_auto_refresh", True))
+    st.caption(f"自动刷新周期：{AUTO_REFRESH_SECONDS} 秒（仅状态页）")
+    auto_refresh = st.toggle("开启自动刷新（仅状态页）", value=st.session_state.get("fleet_auto_refresh", False))
     st.session_state["fleet_auto_refresh"] = auto_refresh
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if st.button("立即刷新", use_container_width=True):
         st.session_state["fleet_last_refresh_ts"] = time.time()
         cached_get.clear()
         st.rerun()
+
+maybe_auto_refresh(page)
 
 if page == PAGE_STATUS:
     render_status_page()
