@@ -15,6 +15,7 @@ services:
       - ./config/chanpin/openclaw.json:/root/.openclaw/openclaw.json:ro
       - ./prompts/prompt-chanpin.md:/workspace/prompts/prompt-chanpin.md:ro
       - ./projects:/workspace/projects
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "18801:18801"
     extra_hosts:
@@ -36,6 +37,7 @@ services:
       - ./config/sheji/openclaw.json:/root/.openclaw/openclaw.json:ro
       - ./prompts/prompt-sheji.md:/workspace/prompts/prompt-sheji.md:ro
       - ./projects:/workspace/projects
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "18802:18802"
     extra_hosts:
@@ -57,6 +59,7 @@ services:
       - ./config/houduan/openclaw.json:/root/.openclaw/openclaw.json:ro
       - ./prompts/prompt-houduan.md:/workspace/prompts/prompt-houduan.md:ro
       - ./projects:/workspace/projects
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "18803:18803"
     extra_hosts:
@@ -78,6 +81,7 @@ services:
       - ./config/qianduan/openclaw.json:/root/.openclaw/openclaw.json:ro
       - ./prompts/prompt-qianduan.md:/workspace/prompts/prompt-qianduan.md:ro
       - ./projects:/workspace/projects
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "18804:18804"
     extra_hosts:
@@ -99,6 +103,7 @@ services:
       - ./config/ceshi/openclaw.json:/root/.openclaw/openclaw.json:ro
       - ./prompts/prompt-ceshi.md:/workspace/prompts/prompt-ceshi.md:ro
       - ./projects:/workspace/projects
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "18805:18805"
     extra_hosts:

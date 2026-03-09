@@ -5,7 +5,7 @@
 - `Dockerfile`：`openclaw-worker` 镜像定义
 - `docker/entrypoint.sh`：容器启动入口
 - `scripts/init.sh`：初始化 state 与 gateway token
-- `scripts/build.sh`：构建镜像
+- `scripts/build.sh`：构建镜像（`docker build -t openclaw-worker:latest .`）
 - `scripts/up.sh`：启动容器
 - `scripts/check.sh`：查看状态与关键日志
 - `vendor/openclaw/`：从宿主机复制的 OpenClaw 运行时，用于离线构建镜像
@@ -28,9 +28,16 @@
 - model: `Qwen3.5-122B-A10B-MLX-9bit-finetuned`
 - `authHeader: true`
 - `injectNumCtxForOpenAICompat: false`
-- `supportsTools: true`
 
 这样做的目的：减少 provider 命名与兼容层漂移，直接沿用已经通过 smoke/test/压测验证的那套配置。
+
+## A1 运行要求
+A1 是 embedded agent 路线，worker 容器内必须满足：
+- 容器里有 `docker` 命令
+- 挂载宿主机 `/var/run/docker.sock`
+- OpenClaw sandbox 可以正常起子沙箱
+
+当前 `Dockerfile` 与 `docker-compose.yml` 已按这个要求调整。
 
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
@@ -47,7 +54,7 @@
 - `docker logs worker-ceshi`
 
 ## 下一步
-当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通”。
+当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通 + A1 sandbox 可执行”。
 后续再接入：
 - 宿主机总控 → `worker-chanpin` 的派单
 - `worker-chanpin` → `worker-houduan/qianduan/ceshi` 的任务分发
