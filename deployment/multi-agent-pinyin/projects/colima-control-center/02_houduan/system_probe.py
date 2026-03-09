@@ -1,13 +1,23 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 CACHE_TTL_SECONDS = 5
+DEFAULT_OMXL_BASE_URL = os.getenv("OMXL_BASE_URL", "http://127.0.0.1:8000/v1/models")
+DEFAULT_OMXL_API_KEY = os.getenv("OMXL_API_KEY", "3317")
+ACCEPTANCE_COMMAND = [
+    "bash",
+    "deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh",
+    "accept",
+]
 
 
 @dataclass
@@ -45,7 +55,7 @@ def _run(command: list[str], timeout: int = 8) -> tuple[bool, str, str]:
         return False, "", str(exc)
 
 
-def _cached(key: str, builder) -> dict[str, Any]:
+def _cached(key: str, builder: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     now = time.time()
     cached = _CACHE.get(key)
     if cached and now - cached[0] < CACHE_TTL_SECONDS:
@@ -53,6 +63,10 @@ def _cached(key: str, builder) -> dict[str, Any]:
     value = builder()
     _CACHE[key] = (now, value)
     return value
+
+
+def _now() -> int:
+    return int(time.time())
 
 
 def _probe_colima() -> dict[str, Any]:
@@ -63,7 +77,7 @@ def _probe_colima() -> dict[str, Any]:
     return ProbeResult(
         status=status,
         message=message,
-        updated_at=int(time.time()),
+        updated_at=_now(),
         command=shlex.join(cmd),
         data={"raw": stdout},
     ).to_dict()
@@ -75,20 +89,14 @@ def _probe_docker_context() -> dict[str, Any]:
     return ProbeResult(
         status="healthy" if ok else "error",
         message=stdout or stderr or "docker context unavailable",
-        updated_at=int(time.time()),
+        updated_at=_now(),
         command=shlex.join(cmd),
         data={"context": stdout or "unknown"},
     ).to_dict()
 
 
 def _probe_containers() -> dict[str, Any]:
-    cmd = [
-        "docker",
-        "ps",
-        "-a",
-        "--format",
-        "{{json .}}",
-    ]
+    cmd = ["docker", "ps", "-a", "--format", "{{json .}}"]
     ok, stdout, stderr = _run(cmd)
     containers: list[dict[str, Any]] = []
     if ok and stdout:
@@ -101,7 +109,7 @@ def _probe_containers() -> dict[str, Any]:
     return ProbeResult(
         status="healthy" if ok else "error",
         message=f"{len(containers)} containers" if ok else (stderr or "container listing failed"),
-        updated_at=int(time.time()),
+        updated_at=_now(),
         command=shlex.join(cmd),
         data={
             "items": containers,
@@ -124,7 +132,7 @@ def _probe_storage() -> dict[str, Any]:
     return ProbeResult(
         status="healthy" if ok else "error",
         message="storage summary ready" if ok else (stderr or "storage summary unavailable"),
-        updated_at=int(time.time()),
+        updated_at=_now(),
         command=shlex.join(cmd),
         data=data,
     ).to_dict()
@@ -143,27 +151,58 @@ def _probe_network() -> dict[str, Any]:
     return ProbeResult(
         status="healthy" if ok else "error",
         message=f"{len(items)} networks" if ok else (stderr or "network listing unavailable"),
-        updated_at=int(time.time()),
+        updated_at=_now(),
         command=shlex.join(cmd),
         data={"items": items},
     ).to_dict()
 
 
 def _probe_omxl() -> dict[str, Any]:
-    return ProbeResult(
-        status="unknown",
-        message="TODO: connect to omxl /v1/models probe",
-        updated_at=int(time.time()),
-        data={"base_url": "http://127.0.0.1:8000/v1/models"},
-    ).to_dict()
+    req = urllib.request.Request(DEFAULT_OMXL_BASE_URL)
+    req.add_header("Authorization", f"Bearer {DEFAULT_OMXL_API_KEY}")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            payload = json.loads(raw)
+            models = payload.get("data", []) if isinstance(payload, dict) else []
+            return ProbeResult(
+                status="healthy",
+                message=f"{len(models)} models available",
+                updated_at=_now(),
+                command=f"GET {DEFAULT_OMXL_BASE_URL}",
+                data={
+                    "base_url": DEFAULT_OMXL_BASE_URL,
+                    "models": models,
+                    "total": len(models),
+                },
+            ).to_dict()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        return ProbeResult(
+            status="error",
+            message=f"omxl http {exc.code}",
+            updated_at=_now(),
+            command=f"GET {DEFAULT_OMXL_BASE_URL}",
+            data={"base_url": DEFAULT_OMXL_BASE_URL, "error": body},
+        ).to_dict()
+    except Exception as exc:
+        return ProbeResult(
+            status="error",
+            message=str(exc),
+            updated_at=_now(),
+            command=f"GET {DEFAULT_OMXL_BASE_URL}",
+            data={"base_url": DEFAULT_OMXL_BASE_URL},
+        ).to_dict()
 
 
 def _probe_acceptance() -> dict[str, Any]:
+    ok, stdout, stderr = _run(ACCEPTANCE_COMMAND, timeout=120)
     return ProbeResult(
-        status="unknown",
-        message="TODO: wire acceptance script execution",
-        updated_at=int(time.time()),
-        data={"command": "bash deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh accept"},
+        status="healthy" if ok else "error",
+        message="acceptance passed" if ok else "acceptance failed",
+        updated_at=_now(),
+        command=shlex.join(ACCEPTANCE_COMMAND),
+        data={"stdout": stdout, "stderr": stderr},
     ).to_dict()
 
 
@@ -173,7 +212,7 @@ def get_overview_status() -> dict[str, Any]:
         lambda: {
             "status": "healthy",
             "message": "overview aggregated",
-            "updated_at": int(time.time()),
+            "updated_at": _now(),
             "data": {
                 "colima": _probe_colima(),
                 "docker_context": _probe_docker_context(),
@@ -203,7 +242,7 @@ def get_health_status() -> dict[str, Any]:
         lambda: {
             "status": "healthy",
             "message": "health aggregated",
-            "updated_at": int(time.time()),
+            "updated_at": _now(),
             "data": {
                 "colima": _probe_colima(),
                 "docker_context": _probe_docker_context(),
@@ -214,11 +253,23 @@ def get_health_status() -> dict[str, Any]:
     )
 
 
+def get_logs(name: str, tail: int = 120) -> dict[str, Any]:
+    cmd = ["docker", "logs", f"--tail={max(1, min(tail, 500))}", name]
+    ok, stdout, stderr = _run(cmd, timeout=12)
+    return ProbeResult(
+        status="healthy" if ok else "error",
+        message="logs ready" if ok else "log fetch failed",
+        updated_at=_now(),
+        command=shlex.join(cmd),
+        data={"name": name, "stdout": stdout, "stderr": stderr},
+    ).to_dict()
+
+
 def clear_cache() -> dict[str, Any]:
     _CACHE.clear()
     return {
         "status": "success",
         "message": "cache cleared",
-        "updated_at": int(time.time()),
+        "updated_at": _now(),
         "data": {},
     }

@@ -4,13 +4,15 @@ import subprocess
 import time
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Query
 from pydantic import BaseModel
 
 from system_probe import (
+    ACCEPTANCE_COMMAND,
     clear_cache,
     get_containers_status,
     get_health_status,
+    get_logs,
     get_network_status,
     get_overview_status,
     get_storage_status,
@@ -18,13 +20,18 @@ from system_probe import (
 
 app = FastAPI(
     title="Colima Control Center API",
-    version="0.1.0",
+    version="0.2.0",
     description="FastAPI control layer for Colima / Docker / omxl / acceptance monitoring.",
 )
 
 
 class ContainerActionRequest(BaseModel):
     name: str
+
+
+class LogsQuery(BaseModel):
+    name: str
+    tail: int = 120
 
 
 def _run(command: list[str], timeout: int = 20) -> dict[str, Any]:
@@ -86,6 +93,11 @@ def status_health() -> dict[str, Any]:
     return get_health_status()
 
 
+@app.get("/api/status/logs")
+def status_logs(name: str = Query(...), tail: int = Query(120)) -> dict[str, Any]:
+    return get_logs(name=name, tail=tail)
+
+
 @app.post("/api/control/refresh")
 def control_refresh() -> dict[str, Any]:
     return clear_cache()
@@ -108,11 +120,7 @@ def control_container_restart(payload: ContainerActionRequest) -> dict[str, Any]
 
 @app.post("/api/control/acceptance/run")
 def control_acceptance_run() -> dict[str, Any]:
-    return _run([
-        "bash",
-        "deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh",
-        "accept",
-    ], timeout=120)
+    return _run(ACCEPTANCE_COMMAND, timeout=120)
 
 
 @app.get("/healthz")
