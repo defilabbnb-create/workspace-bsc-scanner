@@ -541,6 +541,76 @@ class LocalFleetRepository:
             "result": self.get_colima_status(),
         }
 
+    def get_machine_infra(self, machine_id: str) -> dict[str, Any] | None:
+        if machine_id == DEFAULT_MACHINE_ID:
+            payload = self.get_colima_status()
+            payload["machine_id"] = machine_id
+            payload["mode"] = "local"
+            return payload
+
+        machine = self.get_machine(machine_id)
+        if not machine:
+            return None
+        api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
+        if api_base.startswith("http"):
+            try:
+                response = requests.get(f"{api_base}/api/fleet/infra/colima", timeout=4)
+                if response.status_code == 200:
+                    payload = response.json()
+                    payload["machine_id"] = machine_id
+                    payload["mode"] = "remote-forward"
+                    return payload
+            except Exception:
+                pass
+        return {
+            "machine_id": machine_id,
+            "mode": "remote-placeholder",
+            "generated_at": self._now(),
+            "colima": {
+                "installed": False,
+                "running": False,
+                "raw_status": "remote infra target not reachable",
+                "actions": ["status", "start", "stop", "restart"],
+            },
+            "docker": {
+                "available": False,
+                "info_ok": False,
+                "raw_info": "remote infra target not reachable",
+            },
+            "containers": [],
+            "openclaw_containers": [],
+        }
+
+    def machine_colima_action(self, machine_id: str, action: str) -> dict[str, Any] | None:
+        if machine_id == DEFAULT_MACHINE_ID:
+            payload = self.colima_action(action)
+            payload["machine_id"] = machine_id
+            payload.setdefault("mode", "local")
+            return payload
+
+        machine = self.get_machine(machine_id)
+        if not machine:
+            return None
+        api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
+        if api_base.startswith("http"):
+            try:
+                response = requests.post(f"{api_base}/api/fleet/infra/colima/{action}", json={}, timeout=120)
+                if response.status_code == 200:
+                    payload = response.json()
+                    payload["machine_id"] = machine_id
+                    payload.setdefault("mode", "remote-forward")
+                    return payload
+            except Exception:
+                pass
+        return {
+            "status": "error",
+            "machine_id": machine_id,
+            "mode": "remote-placeholder",
+            "action": action,
+            "stderr": "remote infra target not reachable",
+            "result": self.get_machine_infra(machine_id),
+        }
+
 
 repo = LocalFleetRepository()
 app = Flask(__name__)
@@ -605,9 +675,26 @@ def fleet_colima_status():
     return jsonify(repo.get_colima_status())
 
 
+@app.route("/api/fleet/machines/<machine_id>/infra/colima", methods=["GET"])
+def fleet_machine_colima_status(machine_id: str):
+    result = repo.get_machine_infra(machine_id)
+    if not result:
+        return jsonify({"error": True, "code": "MACHINE_NOT_FOUND", "message": machine_id}), 404
+    return jsonify(result)
+
+
 @app.route("/api/fleet/infra/colima/<action>", methods=["POST"])
 def fleet_colima_action(action: str):
     result = repo.colima_action(action)
+    status_code = 400 if result.get("error") else 200
+    return jsonify(result), status_code
+
+
+@app.route("/api/fleet/machines/<machine_id>/infra/colima/<action>", methods=["POST"])
+def fleet_machine_colima_action(machine_id: str, action: str):
+    result = repo.machine_colima_action(machine_id, action)
+    if not result:
+        return jsonify({"error": True, "code": "MACHINE_NOT_FOUND", "message": machine_id}), 404
     status_code = 400 if result.get("error") else 200
     return jsonify(result), status_code
 

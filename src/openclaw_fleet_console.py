@@ -1,4 +1,4 @@
-"""纯 OpenClaw Fleet Console 第四阶段页面。
+"""纯 OpenClaw Fleet Console 第五阶段页面。
 
 运行方式：
     streamlit run src/openclaw_fleet_console.py --server.port 8510
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -141,6 +142,18 @@ def time_ago(value: str) -> str:
         return value
 
 
+def maybe_auto_refresh() -> None:
+    if not st.session_state.get("fleet_auto_refresh", True):
+        return
+    last = st.session_state.get("fleet_last_refresh_ts", 0.0)
+    now = time.time()
+    if now - last >= AUTO_REFRESH_SECONDS:
+        st.session_state["fleet_last_refresh_ts"] = now
+        if st.session_state.get("fleet_first_render_done"):
+            st.rerun()
+        st.session_state["fleet_first_render_done"] = True
+
+
 def render_status_page() -> None:
     data = safe_get("/api/fleet/machines")
     hero("Fleet Status", "统一查看主机 / 测试机 / 正式机的 OpenClaw 健康状态。")
@@ -199,7 +212,7 @@ def render_machines_page() -> None:
 
 
 def render_chat_page() -> None:
-    hero("Chat", "多机聊天控制面第四阶段：支持机器切换、远端最佳努力转发与占位回退。")
+    hero("Chat", "多机聊天控制面第五阶段：支持机器切换、远端最佳努力转发与具体 session 选择。")
     machines = get_machine_options()
     if not machines:
         st.error("无法加载机器列表")
@@ -234,10 +247,10 @@ def render_chat_page() -> None:
 
     session_items = sessions.get("sessions", []) if not sessions.get("error") else []
     session_map = {item["session_key"]: item for item in session_items}
-    selected_session = st.session_state.get("fleet_selected_session")
+    selected_session = st.session_state.get(f"fleet_selected_session_{machine_id}")
     if selected_session not in session_map:
         selected_session = session_items[0]["session_key"] if session_items else f"fleet:{machine_id}:main"
-    st.session_state["fleet_selected_session"] = selected_session
+    st.session_state[f"fleet_selected_session_{machine_id}"] = selected_session
 
     with middle:
         panel("Sessions", "可选择具体 session，本机真实；远端优先拉真实，失败回退 placeholder。")
@@ -245,7 +258,7 @@ def render_chat_page() -> None:
             st.error(sessions["error"])
         else:
             choice = st.radio("Session", list(session_map.keys()) or [selected_session], key=f"session_{machine_id}")
-            st.session_state["fleet_selected_session"] = choice
+            st.session_state[f"fleet_selected_session_{machine_id}"] = choice
             selected_session = choice
             meta = session_map.get(choice, {})
             st.caption(
@@ -275,26 +288,39 @@ def render_chat_page() -> None:
 
 
 def render_infra_page() -> None:
-    hero("Infra / Colima", "可视化查看 Colima / Docker / OpenClaw 相关容器运行状态，并提供基本操作。")
+    hero("Infra / Colima", "支持按机器查看 Infra，并对本机或远端代理执行 Colima 操作。")
+    machines = get_machine_options()
+    if not machines:
+        st.error("无法加载机器列表")
+        return
+
+    machine_map = {m["machine_name"]: m for m in machines}
+    selected_machine_name = st.selectbox("Infra 机器", list(machine_map.keys()), key="infra_machine")
+    selected_machine = machine_map[selected_machine_name]
+    machine_id = selected_machine["machine_id"]
+
     controls = st.columns(4)
     actions = ["status", "start", "stop", "restart"]
     for idx, action in enumerate(actions):
-        if controls[idx].button(action.upper(), use_container_width=True):
-            result = safe_post(f"/api/fleet/infra/colima/{action}")
+        if controls[idx].button(action.upper(), use_container_width=True, key=f"infra_{machine_id}_{action}"):
+            result = safe_post(f"/api/fleet/machines/{machine_id}/infra/colima/{action}")
             if result.get("error"):
                 st.error(result["error"])
             else:
-                st.success(f"colima {action} 已执行，status={result.get('status')}")
+                st.success(
+                    f"machine={result.get('machine_id', machine_id)} action={action} mode={result.get('mode', 'unknown')} status={result.get('status')}"
+                )
 
-    data = safe_get("/api/fleet/infra/colima")
+    data = safe_get(f"/api/fleet/machines/{machine_id}/infra/colima")
     if data.get("error"):
         st.error(data["error"])
         return
 
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Colima Running", "Yes" if data.get("colima", {}).get("running") else "No")
-    col2.metric("Docker Available", "Yes" if data.get("docker", {}).get("available") else "No")
-    col3.metric("OpenClaw Containers", len(data.get("openclaw_containers", [])))
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Machine", machine_id)
+    col2.metric("Mode", data.get("mode", "unknown"))
+    col3.metric("Colima Running", "Yes" if data.get("colima", {}).get("running") else "No")
+    col4.metric("Docker Available", "Yes" if data.get("docker", {}).get("available") else "No")
 
     st.markdown("### Colima")
     st.json(data.get("colima", {}))
@@ -314,16 +340,20 @@ def render_infra_page() -> None:
 
 
 inject_styles()
+maybe_auto_refresh()
 
 with st.sidebar:
     st.title("🛰️ OpenClaw Fleet")
-    st.caption("纯 OpenClaw 多机控制台第四阶段")
+    st.caption("纯 OpenClaw 多机控制台第五阶段")
     page = st.radio("导航", ["Status", "Chat", "Machines", "Infra"], label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"API: {API_BASE}")
     st.caption(f"Auto refresh target: {AUTO_REFRESH_SECONDS}s")
+    auto_refresh = st.toggle("自动刷新", value=st.session_state.get("fleet_auto_refresh", True))
+    st.session_state["fleet_auto_refresh"] = auto_refresh
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if st.button("手动刷新", use_container_width=True):
+        st.session_state["fleet_last_refresh_ts"] = time.time()
         st.rerun()
 
 if page == "Status":
