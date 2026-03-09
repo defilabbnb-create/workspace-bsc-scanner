@@ -10,6 +10,7 @@
 - `scripts/check.sh`：查看状态与关键日志
 - `scripts/demo_flow.sh`：运行 demo-project 最小角色闭环
 - `scripts/demo_accept.sh`：检查 demo-project 最小验收结果
+- `scripts/zongkong_dispatch.sh`：宿主机总控入口（status/demo/accept/logs）
 - `vendor/openclaw/`：从宿主机复制的 OpenClaw 运行时，用于离线构建镜像
 - `config/<role>/openclaw.json`：每个角色独立配置
 - `prompts/prompt-*.md`：每个角色独立系统提示词
@@ -53,14 +54,24 @@
 - 宿主机总控负责状态推进
 - 其他 worker 只关注各自产物
 
+## 宿主机总控入口
+使用：
+- `bash scripts/zongkong_dispatch.sh status`
+- `bash scripts/zongkong_dispatch.sh demo`
+- `bash scripts/zongkong_dispatch.sh accept`
+- `bash scripts/zongkong_dispatch.sh logs`
+
+当前它还是一个轻量入口，但已经把“宿主机总控 -> demo flow / acceptance / status / logs”统一到单点。
+
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
 2. 确认宿主机 oMLX 可访问：`curl http://127.0.0.1:8000/v1/models -H 'Authorization: Bearer 3317'`
 3. 构建镜像：`bash scripts/build.sh`
 4. 启动：`bash scripts/up.sh`
 5. 基础检查：`bash scripts/check.sh`
-6. 跑 demo 闭环：`bash scripts/demo_flow.sh`
-7. 跑 demo 验收：`bash scripts/demo_accept.sh`
+6. 查看状态：`bash scripts/zongkong_dispatch.sh status`
+7. 跑 demo 闭环：`bash scripts/zongkong_dispatch.sh demo`
+8. 跑 demo 验收：`bash scripts/zongkong_dispatch.sh accept`
 
 ## 手工验收建议
 - `docker compose ps`
