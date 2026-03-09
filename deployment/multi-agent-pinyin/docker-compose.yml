@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+  worker-chanpin:
+    image: openclaw-worker:latest
+    container_name: worker-chanpin
+    restart: unless-stopped
+    environment:
+      OPENCLAW_STATE_DIR: /state
+    volumes:
+      - ./state/chanpin:/state
+      - ./config/chanpin/openclaw.json:/root/.openclaw/openclaw.json:ro
+      - ./prompts/prompt-chanpin.md:/workspace/prompts/prompt-chanpin.md:ro
+      - ./projects:/workspace/projects
+    ports:
+      - "18801:18801"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker-sheji:
+    image: openclaw-worker:latest
+    container_name: worker-sheji
+    restart: unless-stopped
+    environment:
+      OPENCLAW_STATE_DIR: /state
+    volumes:
+      - ./state/sheji:/state
+      - ./config/sheji/openclaw.json:/root/.openclaw/openclaw.json:ro
+      - ./prompts/prompt-sheji.md:/workspace/prompts/prompt-sheji.md:ro
+      - ./projects:/workspace/projects
+    ports:
+      - "18802:18802"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker-houduan:
+    image: openclaw-worker:latest
+    container_name: worker-houduan
+    restart: unless-stopped
+    environment:
+      OPENCLAW_STATE_DIR: /state
+    volumes:
+      - ./state/houduan:/state
+      - ./config/houduan/openclaw.json:/root/.openclaw/openclaw.json:ro
+      - ./prompts/prompt-houduan.md:/workspace/prompts/prompt-houduan.md:ro
+      - ./projects:/workspace/projects
+    ports:
+      - "18803:18803"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker-qianduan:
+    image: openclaw-worker:latest
+    container_name: worker-qianduan
+    restart: unless-stopped
+    environment:
+      OPENCLAW_STATE_DIR: /state
+    volumes:
+      - ./state/qianduan:/state
+      - ./config/qianduan/openclaw.json:/root/.openclaw/openclaw.json:ro
+      - ./prompts/prompt-qianduan.md:/workspace/prompts/prompt-qianduan.md:ro
+      - ./projects:/workspace/projects
+    ports:
+      - "18804:18804"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker-ceshi:
+    image: openclaw-worker:latest
+    container_name: worker-ceshi
+    restart: unless-stopped
+    environment:
+      OPENCLAW_STATE_DIR: /state
+    volumes:
+      - ./state/ceshi:/state
+      - ./config/ceshi/openclaw.json:/root/.openclaw/openclaw.json:ro
+      - ./prompts/prompt-ceshi.md:/workspace/prompts/prompt-ceshi.md:ro
+      - ./projects:/workspace/projects
+    ports:
+      - "18805:18805"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

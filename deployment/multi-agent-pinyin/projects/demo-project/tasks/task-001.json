@@ -1,0 +1,21 @@
+{
+  "project_id": "demo-project",
+  "task_id": "task-001",
+  "role": "houduan",
+  "source": "worker-chanpin",
+  "objective": "实现最小登录接口示例",
+  "priority": "high",
+  "input_artifacts": [
+    "00_xuqiu/login.md",
+    "01_sheji/login-flow.md"
+  ],
+  "output_artifacts": [
+    "02_houduan/login_api.py",
+    "02_houduan/task-001-report.md"
+  ],
+  "status": "planned",
+  "owner": "worker-houduan",
+  "blocked_by": [],
+  "next_step": "start_dev",
+  "updated_at": "2026-03-10T01:44:00+08:00"
+}

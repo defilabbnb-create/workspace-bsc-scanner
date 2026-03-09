@@ -1,0 +1,11 @@
+{
+  "project_id": "demo-project",
+  "project_name": "Demo Project",
+  "status": "draft",
+  "current_stage": "pm_planning",
+  "owner": "worker-chanpin",
+  "blocked_by": [],
+  "latest_release": null,
+  "last_incident": null,
+  "updated_at": "2026-03-10T01:44:00+08:00"
+}
