@@ -12,12 +12,14 @@ zongkong dispatch usage:
   bash scripts/zongkong_dispatch.sh demo
   bash scripts/zongkong_dispatch.sh accept
   bash scripts/zongkong_dispatch.sh logs
+  bash scripts/zongkong_dispatch.sh route
 
 commands:
   status  show project/task status
   demo    run minimal host-controlled demo flow
   accept  run acceptance checks only
   logs    show recent role logs
+  route   show current chanpin routing manifest
 EOF
 }
 
@@ -44,6 +46,10 @@ case "$CMD" in
       echo "--- $(basename "$f")"
       sed -n '1,120p' "$f"
     done
+    ;;
+  route)
+    echo "[zongkong] current routing manifest"
+    python3 "$ROOT/scripts/read_routing.py"
     ;;
   *)
     show_help

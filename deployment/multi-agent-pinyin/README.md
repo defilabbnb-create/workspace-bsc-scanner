@@ -10,7 +10,8 @@
 - `scripts/check.sh`：查看状态与关键日志
 - `scripts/demo_flow.sh`：运行 demo-project 最小角色闭环
 - `scripts/demo_accept.sh`：检查 demo-project 最小验收结果
-- `scripts/zongkong_dispatch.sh`：宿主机总控入口（status/demo/accept/logs）
+- `scripts/zongkong_dispatch.sh`：宿主机总控入口（status/demo/accept/logs/route）
+- `scripts/read_routing.py`：读取宿主机生成的路由单
 - `vendor/openclaw/`：从宿主机复制的 OpenClaw 运行时，用于离线构建镜像
 - `config/<role>/openclaw.json`：每个角色独立配置
 - `prompts/prompt-*.md`：每个角色独立系统提示词
@@ -50,9 +51,19 @@
 ## demo 状态更新策略
 当前 demo 闭环里，`task-001.json` 的状态更新由**宿主机脚本**统一回填，不再要求 `worker-chanpin` 直接修改该 JSON。
 这样可以避免 PM 角色在结构化状态文件写回上出现偶发失败，同时保持：
-- `chanpin` 负责计划与拆解
-- 宿主机总控负责状态推进
+- `chanpin` 负责计划、拆解、路由单
+- 宿主机总控负责状态推进与派发
 - 其他 worker 只关注各自产物
+
+## 路由单机制
+当前 demo 已从“宿主机硬编码顺序 prompt”升级为：
+1. `chanpin` 先生成 `01_sheji/login-flow.md` 与 `06_jueding/task-001-plan.md`
+2. 宿主机根据计划文档生成 `06_jueding/task-routing.json`
+3. 宿主机读取路由单
+4. 宿主机按路由单生成派发 prompt
+5. 再调度 `houduan / qianduan / ceshi`
+
+这样可以避开 `chanpin` 对结构化 JSON 写入不稳定的问题，同时保留最小可编排闭环。
 
 ## 宿主机总控入口
 使用：
@@ -60,8 +71,9 @@
 - `bash scripts/zongkong_dispatch.sh demo`
 - `bash scripts/zongkong_dispatch.sh accept`
 - `bash scripts/zongkong_dispatch.sh logs`
+- `bash scripts/zongkong_dispatch.sh route`
 
-当前它还是一个轻量入口，但已经把“宿主机总控 -> demo flow / acceptance / status / logs”统一到单点。
+当前它还是轻量入口，但已经把“宿主机总控 -> 路由单 -> worker 派发 -> 验收”统一到单点。
 
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
@@ -71,7 +83,8 @@
 5. 基础检查：`bash scripts/check.sh`
 6. 查看状态：`bash scripts/zongkong_dispatch.sh status`
 7. 跑 demo 闭环：`bash scripts/zongkong_dispatch.sh demo`
-8. 跑 demo 验收：`bash scripts/zongkong_dispatch.sh accept`
+8. 查看路由单：`bash scripts/zongkong_dispatch.sh route`
+9. 跑 demo 验收：`bash scripts/zongkong_dispatch.sh accept`
 
 ## 手工验收建议
 - `docker compose ps`
@@ -83,9 +96,11 @@
 ## 下一步
 当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通 + A1 调度可执行”。
 后续再接入：
-- 宿主机总控 → `worker-chanpin` 的派单
-- `worker-chanpin` → `worker-houduan/qianduan/ceshi` 的任务分发
-- 最小项目闭环脚本
+- 宿主机总控 → `worker-chanpin` 的真实需求派单
+- `chanpin` 生成多任务、多角色计划文档
+- 宿主机按计划文档生成结构化路由单
+- 宿主机按路由单并行/串行分发
+- 最小项目闭环脚本继续抽象成可复用 orchestrator
 
 ## 必须遵守
 - 只有宿主机持有外部 channel token

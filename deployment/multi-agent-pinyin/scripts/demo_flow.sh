@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_ROOT="$ROOT/projects/demo-project"
 LOG_DIR="$PROJECT_ROOT/07_shigu"
+ROUTING_FILE="$PROJECT_ROOT/06_jueding/task-routing.json"
 mkdir -p \
   "$PROJECT_ROOT/01_sheji" \
   "$PROJECT_ROOT/02_houduan" \
@@ -27,59 +28,143 @@ CHANPIN_PROMPT=$(cat <<'EOF'
 要求：
 1. 写入 /workspace/projects/demo-project/01_sheji/login-flow.md
 2. 写入 /workspace/projects/demo-project/06_jueding/task-001-plan.md
-3. 不要修改 tasks/task-001.json
-4. 最终只回复一句：CHANPIN-DONE
+3. task-001-plan.md 必须明确说明：
+   - 推荐派发顺序：houduan -> qianduan -> ceshi
+   - houduan 负责最小登录接口示例
+   - qianduan 负责最小登录页面示例
+   - ceshi 负责验证最小登录前后端交付
+4. 不要写任何 JSON 文件
+5. 不要修改 tasks/task-001.json
+6. 最终只回复一句：CHANPIN-DONE
 EOF
 )
 
-HOUDUAN_PROMPT=$(cat <<'EOF'
-你是 houduan。项目路径是 /workspace/projects/demo-project 。
+run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json
+
+PROJECT_ROOT="$PROJECT_ROOT" ROUTING_FILE="$ROUTING_FILE" python3 - <<'PY'
+import json, os, pathlib
+project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
+routing_file = pathlib.Path(os.environ['ROUTING_FILE'])
+plan_text = (project_root / '06_jueding' / 'task-001-plan.md').read_text(encoding='utf-8')
+
+dispatch_order = ['houduan', 'qianduan', 'ceshi']
+if 'qianduan -> houduan' in plan_text:
+    dispatch_order = ['qianduan', 'houduan', 'ceshi']
+elif 'houduan -> qianduan -> ceshi' in plan_text:
+    dispatch_order = ['houduan', 'qianduan', 'ceshi']
+
+routing = {
+    'dispatch_order': dispatch_order,
+    'source': 'host-generated-from-task-001-plan',
+    'tasks': [
+        {
+            'task_id': 'task-001',
+            'role': 'houduan',
+            'objective': '实现最小登录接口示例',
+            'input_artifacts': ['00_xuqiu/login.md', '01_sheji/login-flow.md'],
+            'output_artifacts': ['02_houduan/login_api.py', '02_houduan/task-001-report.md'],
+        },
+        {
+            'task_id': 'task-002',
+            'role': 'qianduan',
+            'objective': '实现最小登录页面示例',
+            'input_artifacts': ['00_xuqiu/login.md', '01_sheji/login-flow.md'],
+            'output_artifacts': ['03_qianduan/login_page.html', '03_qianduan/task-001-report.md'],
+        },
+        {
+            'task_id': 'task-003',
+            'role': 'ceshi',
+            'objective': '验证最小登录前后端交付',
+            'input_artifacts': ['00_xuqiu/login.md', '02_houduan/login_api.py', '03_qianduan/login_page.html'],
+            'output_artifacts': ['04_ceshi/task-001-test-report.md'],
+        },
+    ],
+}
+routing_file.write_text(json.dumps(routing, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+p = project_root / 'tasks' / 'task-001.json'
+data = json.loads(p.read_text(encoding='utf-8'))
+data['status'] = 'in_progress'
+data['next_step'] = 'route_from_host_manifest'
+data['updated_at'] = '2026-03-10T03:16:00+08:00'
+p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+PY
+
+ROUTING_JSON="$(python3 "$ROOT/scripts/read_routing.py")"
+echo "$ROUTING_JSON" > "$LOG_DIR/routing.json"
+
+HOUDUAN_PROMPT=$(PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
+import json, os, pathlib
+project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
+routing = json.loads((project_root / '06_jueding' / 'task-routing.json').read_text())
+item = next(x for x in routing['tasks'] if x['role'] == 'houduan')
+print(f"""你是 houduan。项目路径是 /workspace/projects/demo-project 。
 读取：
-- /workspace/projects/demo-project/00_xuqiu/login.md
-- /workspace/projects/demo-project/01_sheji/login-flow.md
+- /workspace/projects/demo-project/{item['input_artifacts'][0]}
+- /workspace/projects/demo-project/{item['input_artifacts'][1]}
 - /workspace/projects/demo-project/tasks/task-001.json
 
+任务单：
+- task_id: {item['task_id']}
+- objective: {item['objective']}
+
 要求：
-1. 实现 /workspace/projects/demo-project/02_houduan/login_api.py
+1. 实现 /workspace/projects/demo-project/{item['output_artifacts'][0]}
    - 提供一个最小登录函数或最小 HTTP handler 示例
    - 账号 admin / 密码 123456 时返回 success=true
    - 否则返回 success=false 和错误信息
-2. 写入 /workspace/projects/demo-project/02_houduan/task-001-report.md
+2. 写入 /workspace/projects/demo-project/{item['output_artifacts'][1]}
    内容包含：改了什么、为什么改、影响范围、如何回滚
-3. 最终只回复一句：HOUDUAN-DONE
-EOF
+3. 最终只回复一句：HOUDUAN-DONE""")
+PY
 )
 
-QIANDUAN_PROMPT=$(cat <<'EOF'
-你是 qianduan。项目路径是 /workspace/projects/demo-project 。
+QIANDUAN_PROMPT=$(PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
+import json, os, pathlib
+project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
+routing = json.loads((project_root / '06_jueding' / 'task-routing.json').read_text())
+item = next(x for x in routing['tasks'] if x['role'] == 'qianduan')
+print(f"""你是 qianduan。项目路径是 /workspace/projects/demo-project 。
 读取：
-- /workspace/projects/demo-project/00_xuqiu/login.md
-- /workspace/projects/demo-project/01_sheji/login-flow.md
+- /workspace/projects/demo-project/{item['input_artifacts'][0]}
+- /workspace/projects/demo-project/{item['input_artifacts'][1]}
+
+任务单：
+- task_id: {item['task_id']}
+- objective: {item['objective']}
 
 要求：
-1. 实现 /workspace/projects/demo-project/03_qianduan/login_page.html
+1. 实现 /workspace/projects/demo-project/{item['output_artifacts'][0]}
    - 包含用户名输入框
    - 包含密码输入框
    - 包含登录按钮
    - 包含调用 /api/login 的最小 fetch 示例
    - 页面风格简洁，暗色背景
-2. 写入 /workspace/projects/demo-project/03_qianduan/task-001-report.md
+2. 写入 /workspace/projects/demo-project/{item['output_artifacts'][1]}
    内容包含：页面变更、交互变化、依赖接口、验收方法
-3. 最终只回复一句：QIANDUAN-DONE
-EOF
+3. 最终只回复一句：QIANDUAN-DONE""")
+PY
 )
 
-CESHI_PROMPT=$(cat <<'EOF'
-你是 ceshi。项目路径是 /workspace/projects/demo-project 。
+CESHI_PROMPT=$(PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
+import json, os, pathlib
+project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
+routing = json.loads((project_root / '06_jueding' / 'task-routing.json').read_text())
+item = next(x for x in routing['tasks'] if x['role'] == 'ceshi')
+print(f"""你是 ceshi。项目路径是 /workspace/projects/demo-project 。
 读取并检查：
-- /workspace/projects/demo-project/00_xuqiu/login.md
-- /workspace/projects/demo-project/02_houduan/login_api.py
+- /workspace/projects/demo-project/{item['input_artifacts'][0]}
+- /workspace/projects/demo-project/{item['input_artifacts'][1]}
 - /workspace/projects/demo-project/02_houduan/task-001-report.md
-- /workspace/projects/demo-project/03_qianduan/login_page.html
+- /workspace/projects/demo-project/{item['input_artifacts'][2]}
 - /workspace/projects/demo-project/03_qianduan/task-001-report.md
 
+任务单：
+- task_id: {item['task_id']}
+- objective: {item['objective']}
+
 要求：
-1. 写入 /workspace/projects/demo-project/04_ceshi/task-001-test-report.md
+1. 写入 /workspace/projects/demo-project/{item['output_artifacts'][0]}
 2. 测试报告必须包含：版本、范围、步骤、结果、缺陷、复测结论
 3. 验收标准：
    - 前端存在登录表单
@@ -87,21 +172,9 @@ CESHI_PROMPT=$(cat <<'EOF'
    - 后端存在登录接口示例
    - 成功/失败分支都已覆盖说明
 4. 若通过，在报告中明确写 PASS
-5. 最终只回复一句：CESHI-DONE
-EOF
-)
-
-run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json
-
-PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
-import json, os, pathlib
-p = pathlib.Path(os.environ['PROJECT_ROOT']) / 'tasks' / 'task-001.json'
-data = json.loads(p.read_text())
-data['status'] = 'in_progress'
-data['next_step'] = 'handoff_houduan_qianduan'
-data['updated_at'] = '2026-03-10T02:55:00+08:00'
-p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+5. 最终只回复一句：CESHI-DONE""")
 PY
+)
 
 run_role worker-houduan "$HOUDUAN_PROMPT" houduan.json
 run_role worker-qianduan "$QIANDUAN_PROMPT" qianduan.json
@@ -114,14 +187,14 @@ p = project_root / 'STATUS.json'
 data = json.loads(p.read_text())
 data['status'] = 'ready_for_review'
 data['current_stage'] = 'qa_completed'
-data['updated_at'] = '2026-03-10T02:56:00+08:00'
+data['updated_at'] = '2026-03-10T03:17:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 t = project_root / 'tasks' / 'task-001.json'
 task = json.loads(t.read_text())
 task['status'] = 'done'
 task['next_step'] = 'ready_for_review'
-task['updated_at'] = '2026-03-10T02:56:00+08:00'
+task['updated_at'] = '2026-03-10T03:17:00+08:00'
 t.write_text(json.dumps(task, ensure_ascii=False, indent=2) + '\n')
 PY
 
