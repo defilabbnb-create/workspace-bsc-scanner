@@ -68,7 +68,7 @@ chanpin -> sheji -> (houduan + qianduan 并行) -> ceshi
 
 ## Task-003 / houduan
 ### 目标
-实现 Colima / Docker / omxl / acceptance 的数据采集与控制 API，用后端采集层与控制层直接修复“命令分散、手工检查、缺少低门槛操作”问题。
+实现基于 FastAPI 的采集与控制 API，让后端任务直接围绕“修复 5 个核心痛点”展开：收口分散命令、替代手工检查、建立统一状态出口、补齐低门槛操作能力。
 
 ### 输入
 - `00_xuqiu/colima-control-center-prd.md`
@@ -81,11 +81,13 @@ chanpin -> sheji -> (houduan + qianduan 并行) -> ceshi
 - `02_houduan/task-003-report.md`
 
 ### 关键点
+- 使用 FastAPI 提供统一 REST API
 - 统一封装只读采集函数
 - 统一封装低风险控制动作
+- 做状态缓存、超时控制、错误降级
 - 危险动作留接口定义，不默认开放
-- 输出结构要稳定，供前端直接消费
-- 采集与控制能力必须直接收口 5 个核心修复目标中的前 4 项
+- 输出结构要稳定，供前端单文件 HTML 直接消费
+- 后端任务必须明确映射 5 个核心修复目标中的前 4 项
 
 ### 建议接口
 - `GET /api/status/overview`
@@ -102,7 +104,7 @@ chanpin -> sheji -> (houduan + qianduan 并行) -> ceshi
 
 ## Task-004 / qianduan
 ### 目标
-实现 Colima Control Center 的高颜值前端页面，用 UI 直接修复“缺少统一健康总览、缺少可视操作、页面不够像运维控制台”问题。
+实现基于单文件 HTML 的现代化轻量前端，用 Vue 3 + Tailwind CSS + ECharts 直接围绕“修复这 5 个痛点”落地页面、交互与可视化。
 
 ### 输入
 - `00_xuqiu/colima-control-center-prd.md`
@@ -111,17 +113,19 @@ chanpin -> sheji -> (houduan + qianduan 并行) -> ceshi
 - `02_houduan/status_schema.md`
 
 ### 输出
-- `03_qianduan/dashboard_app.py`
+- `03_qianduan/index.html`
 - `03_qianduan/components.md`
 - `03_qianduan/task-004-report.md`
 
 ### 关键点
-- 暗黑风格
+- 使用 Vue 3（CDN）承载局部状态与交互
+- 使用 Tailwind CSS（CDN）实现暗黑控制台风格
+- 使用 ECharts 展示资源与异常趋势
 - 首页必须可快速看全局健康
 - 容器卡片支持操作按钮
 - 支持手动刷新和自动轮询
 - 异常高亮明确
-- 所有交互与页面布局都必须明确对应 5 个核心修复目标
+- 前端任务必须逐项对应 5 个核心修复目标
 
 ### 页面建议
 - Dashboard
