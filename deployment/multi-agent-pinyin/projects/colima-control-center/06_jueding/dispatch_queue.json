@@ -1,0 +1,39 @@
+{
+  "project_id": "colima-control-center",
+  "updated_at": "2026-03-10T07:17:00+08:00",
+  "queue": [
+    {
+      "task_id": "task-006B",
+      "status": "planned",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "owner_scope": ["02_houduan/control_api.py"],
+      "priority": "high",
+      "dispatch_after": null,
+      "expected_ack_within_seconds": 30,
+      "expected_start_within_seconds": 60
+    },
+    {
+      "task_id": "task-008A",
+      "status": "planned",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "owner_scope": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
+      "priority": "high",
+      "dispatch_after": null,
+      "expected_ack_within_seconds": 30,
+      "expected_start_within_seconds": 60
+    },
+    {
+      "task_id": "task-008B",
+      "status": "blocked",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "owner_scope": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
+      "priority": "medium",
+      "dispatch_after": ["task-006B", "task-008A"],
+      "expected_ack_within_seconds": 30,
+      "expected_start_within_seconds": 60
+    }
+  ]
+}

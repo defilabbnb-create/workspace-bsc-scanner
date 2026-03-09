@@ -1,11 +1,12 @@
 {
   "project_id": "colima-control-center",
-  "version": 1,
-  "updated_at": "2026-03-10T07:04:00+08:00",
+  "version": 2,
+  "updated_at": "2026-03-10T07:17:00+08:00",
   "workflow": {
-    "phase": "sprint-1-parallel-subtasks",
+    "phase": "sprint-1-dispatch-protocol",
     "state": "running",
-    "entrypoint": "06_jueding/sprint-1-subtasks-routing.json"
+    "entrypoint": "06_jueding/sprint-1-subtasks-routing.json",
+    "protocol": "two-phase-dispatch"
   },
   "tasks": {
     "task-006A": {
@@ -13,48 +14,60 @@
       "status": "done",
       "owner_files": ["02_houduan/system_probe.py", "02_houduan/alerts_rules.md"],
       "depends_on": [],
+      "run_id": "b61674ab-c661-436a-a922-95a51e513043",
+      "session_key": "agent:main:subagent:aeb08578-f80e-478b-9fe2-d9baae2b40ba",
       "commit": "73c20ccb",
-      "next_step": "merge_into_backend-line"
+      "next_step": "merge_into_backend_line"
     },
     "task-006B": {
       "role": "houduan",
-      "status": "ready_to_dispatch",
+      "status": "planned",
       "owner_files": ["02_houduan/control_api.py"],
       "depends_on": [],
+      "run_id": null,
+      "session_key": null,
       "commit": null,
-      "next_step": "dispatch_122b"
+      "next_step": "dispatch_and_require_ack"
     },
     "task-007A": {
       "role": "qianduan",
-      "status": "running",
+      "status": "done",
       "owner_files": ["03_qianduan/index.html#dashboard-alerts"],
       "depends_on": [],
-      "commit": null,
-      "next_step": "wait_for_122b_result"
+      "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
+      "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
+      "commit": "b6da89ec",
+      "next_step": "merge_into_frontend_line"
     },
     "task-007B": {
       "role": "qianduan",
-      "status": "running",
+      "status": "done",
       "owner_files": ["03_qianduan/index.html#containers-logs", "03_qianduan/components.md"],
       "depends_on": [],
-      "commit": null,
-      "next_step": "wait_for_122b_result"
+      "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
+      "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
+      "commit": "b6da89ec",
+      "next_step": "merge_into_frontend_line"
     },
     "task-008A": {
       "role": "ceshi",
-      "status": "ready_to_dispatch",
+      "status": "planned",
       "owner_files": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
       "depends_on": [],
+      "run_id": null,
+      "session_key": null,
       "commit": null,
-      "next_step": "dispatch_when_frontend_settles"
+      "next_step": "dispatch_and_require_ack"
     },
     "task-008B": {
       "role": "ceshi",
       "status": "blocked",
       "owner_files": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
       "depends_on": ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A"],
+      "run_id": null,
+      "session_key": null,
       "commit": null,
-      "next_step": "wait_for_dependencies"
+      "next_step": "wait_for_verified_dependencies"
     }
   }
 }

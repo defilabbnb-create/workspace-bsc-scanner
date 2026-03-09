@@ -1,0 +1,15 @@
+{"ts":"2026-03-10T06:51:49+08:00","task_id":"task-006A","event":"dispatched","run_id":"b61674ab-c661-436a-a922-95a51e513043","model":"omlx-122b"}
+{"ts":"2026-03-10T06:52:10+08:00","task_id":"task-006A","event":"accepted","session_key":"agent:main:subagent:aeb08578-f80e-478b-9fe2-d9baae2b40ba"}
+{"ts":"2026-03-10T06:53:00+08:00","task_id":"task-006A","event":"running"}
+{"ts":"2026-03-10T07:03:44+08:00","task_id":"task-006A","event":"done","commit":"73c20ccb"}
+{"ts":"2026-03-10T06:51:49+08:00","task_id":"task-007A","event":"dispatched","run_id":"34e1da8a-d9d0-4402-8497-724ea8abe40b","model":"omlx-122b"}
+{"ts":"2026-03-10T06:52:14+08:00","task_id":"task-007A","event":"accepted","session_key":"agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c"}
+{"ts":"2026-03-10T06:53:10+08:00","task_id":"task-007A","event":"running"}
+{"ts":"2026-03-10T07:06:13+08:00","task_id":"task-007A","event":"done","commit":"b6da89ec"}
+{"ts":"2026-03-10T06:51:49+08:00","task_id":"task-007B","event":"dispatched","run_id":"34e1da8a-d9d0-4402-8497-724ea8abe40b","model":"omlx-122b"}
+{"ts":"2026-03-10T06:52:14+08:00","task_id":"task-007B","event":"accepted","session_key":"agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c"}
+{"ts":"2026-03-10T06:53:10+08:00","task_id":"task-007B","event":"running"}
+{"ts":"2026-03-10T07:06:13+08:00","task_id":"task-007B","event":"done","commit":"b6da89ec"}
+{"ts":"2026-03-10T07:17:00+08:00","task_id":"task-006B","event":"planned"}
+{"ts":"2026-03-10T07:17:00+08:00","task_id":"task-008A","event":"planned"}
+{"ts":"2026-03-10T07:17:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008A"]}

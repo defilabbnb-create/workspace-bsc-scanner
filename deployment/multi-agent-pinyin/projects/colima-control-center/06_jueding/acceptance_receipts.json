@@ -1,0 +1,36 @@
+{
+  "project_id": "colima-control-center",
+  "updated_at": "2026-03-10T07:17:00+08:00",
+  "receipts": [
+    {
+      "task_id": "task-006A",
+      "status": "accepted",
+      "run_id": "b61674ab-c661-436a-a922-95a51e513043",
+      "session_key": "agent:main:subagent:aeb08578-f80e-478b-9fe2-d9baae2b40ba",
+      "accepted_at": "2026-03-10T06:52:10+08:00",
+      "owner_scope": ["02_houduan/system_probe.py", "02_houduan/alerts_rules.md"],
+      "eta_minutes": 12,
+      "risk": "medium"
+    },
+    {
+      "task_id": "task-007A",
+      "status": "accepted",
+      "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
+      "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
+      "accepted_at": "2026-03-10T06:52:14+08:00",
+      "owner_scope": ["03_qianduan/index.html#dashboard-alerts"],
+      "eta_minutes": 14,
+      "risk": "medium"
+    },
+    {
+      "task_id": "task-007B",
+      "status": "accepted",
+      "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
+      "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
+      "accepted_at": "2026-03-10T06:52:14+08:00",
+      "owner_scope": ["03_qianduan/index.html#containers-logs", "03_qianduan/components.md"],
+      "eta_minutes": 14,
+      "risk": "medium"
+    }
+  ]
+}
