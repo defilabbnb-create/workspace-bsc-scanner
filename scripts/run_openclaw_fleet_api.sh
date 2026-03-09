@@ -3,5 +3,34 @@ set -euo pipefail
 cd /Users/v188/workspace-bsc-scanner
 HOST="${OPENCLAW_FLEET_HOST:-127.0.0.1}"
 PORT="${OPENCLAW_FLEET_PORT:-8765}"
-PYTHON_BIN="${OPENCLAW_FLEET_PYTHON:-python3}"
+
+pick_python() {
+  local candidates=()
+  if [ -n "${OPENCLAW_FLEET_PYTHON:-}" ]; then
+    candidates+=("$OPENCLAW_FLEET_PYTHON")
+  fi
+  candidates+=("./venv/bin/python" "python3" "python")
+
+  for py in "${candidates[@]}"; do
+    if [ ! -x "$py" ] && ! command -v "$py" >/dev/null 2>&1; then
+      continue
+    fi
+    if "$py" - <<'PY' >/dev/null 2>&1
+import flask, requests
+print('ok')
+PY
+    then
+      echo "$py"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PYTHON_BIN="$(pick_python)" || {
+  echo "FLEET_API_RUNTIME_MISSING: need python with flask+requests" >&2
+  exit 1
+}
+
+echo "[fleet-api] using python: $PYTHON_BIN"
 exec "$PYTHON_BIN" -m src.openclaw_fleet_api --host "$HOST" --port "$PORT"

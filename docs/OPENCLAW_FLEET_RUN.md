@@ -1,6 +1,30 @@
 # OpenClaw Fleet Console 启动说明
 
-## API
+## 运行时选择规则
+### API
+`bash scripts/run_openclaw_fleet_api.sh` 会按顺序尝试：
+1. `OPENCLAW_FLEET_PYTHON`
+2. `./venv/bin/python`
+3. `python3`
+4. `python`
+
+并自动检查该解释器是否具备：
+- `flask`
+- `requests`
+
+当前环境已确认：
+- `./venv/bin/python` **没有 Flask**
+- 系统 `python3` **有 Flask 3.1.3**
+
+所以默认会自动回退到系统 `python3`。
+
+### Console
+`bash scripts/run_openclaw_fleet_console.sh` 会按顺序尝试：
+1. `OPENCLAW_FLEET_STREAMLIT_BIN`
+2. `./venv/bin/streamlit`
+3. `streamlit`
+
+## API 启动
 ```bash
 bash scripts/run_openclaw_fleet_api.sh
 ```
@@ -8,14 +32,14 @@ bash scripts/run_openclaw_fleet_api.sh
 可选环境变量：
 - `OPENCLAW_FLEET_HOST`，默认 `127.0.0.1`
 - `OPENCLAW_FLEET_PORT`，默认 `8765`
-- `OPENCLAW_FLEET_PYTHON`，默认 `python3`
+- `OPENCLAW_FLEET_PYTHON`，可显式指定 Python 解释器
 
 也可直接运行：
 ```bash
 python3 -m src.openclaw_fleet_api --host 127.0.0.1 --port 8765
 ```
 
-## Console
+## Console 启动
 ```bash
 bash scripts/run_openclaw_fleet_console.sh
 ```
@@ -23,7 +47,7 @@ bash scripts/run_openclaw_fleet_console.sh
 可选环境变量：
 - `OPENCLAW_FLEET_API`，默认 `http://127.0.0.1:8765`
 - `OPENCLAW_FLEET_STREAMLIT_PORT`，默认 `8510`
-- `OPENCLAW_FLEET_STREAMLIT_BIN`，默认 `./venv/bin/streamlit`，不存在则回退系统 `streamlit`
+- `OPENCLAW_FLEET_STREAMLIT_BIN`，可显式指定 streamlit 可执行文件
 - `OPENCLAW_FLEET_REFRESH`，默认 `20`
 
 也可直接运行：
