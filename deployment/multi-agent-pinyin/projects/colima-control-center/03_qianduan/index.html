@@ -18,6 +18,39 @@
       .nav-pill { background: #0f1728; border: 1px solid #22314a; }
       .nav-pill-active { background: #1d4ed8; border-color: #3b82f6; color: white; }
       pre { white-space: pre-wrap; word-break: break-word; }
+      
+      /* Alert styles */
+      .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; }
+      .alert-info { background: rgba(59, 130, 246, 0.1); border: 1px solid #3b82f6; color: #93c5fd; }
+      .alert-warning { background: rgba(245, 158, 11, 0.1); border: 1px solid #f59e0b; color: #fcd34d; }
+      .alert-error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #fca5a5; }
+      .alert-success { background: rgba(34, 197, 94, 0.1); border: 1px solid #22c55e; color: #86efac; }
+      
+      /* Empty state */
+      .empty-state { text-align: center; padding: 48px 24px; color: #64748b; }
+      .empty-state-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.5; }
+      
+      /* Error state */
+      .error-state { background: rgba(239, 68, 68, 0.05); border: 1px solid #ef4444; border-radius: 8px; padding: 16px; color: #fca5a5; }
+      
+      /* Loading overlay */
+      .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(11, 16, 32, 0.8); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+      .spinner { width: 48px; height: 48px; border: 4px solid #3b82f6; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      
+      /* Toast */
+      .toast { position: fixed; top: 24px; right: 24px; padding: 16px 24px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 1001; animation: slideIn 0.3s ease-out; }
+      .toast-success { background: #22c55e; color: white; }
+      .toast-error { background: #ef4444; color: white; }
+      .toast-info { background: #3b82f6; color: white; }
+      @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+      
+      /* Debug mode indicator */
+      .debug-indicator { position: fixed; bottom: 12px; right: 12px; font-size: 11px; padding: 4px 8px; border-radius: 4px; background: #1d4ed8; color: white; z-index: 999; }
+      
+      /* High density alert highlight */
+      .alert-highlight { animation: pulse 2s infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
     </style>
   </head>
   <body>
@@ -44,10 +77,44 @@
         </div>
       </header>
 
+      <!-- Loading Overlay -->
+      <div v-if="loading" class="loading-overlay">
+        <div class="text-center">
+          <div class="spinner mx-auto"></div>
+          <p class="mt-4 text-sm text-slate-300">Loading...</p>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div v-if="toast.show" :class="['toast', toastClass]">{{ toast.message }}</div>
+
+      <!-- Debug Indicator -->
+      <div v-if="debugMode" class="debug-indicator">DEBUG MODE</div>
+
       <main class="mx-auto max-w-7xl px-6 py-6 space-y-6">
         <section v-if="activeTab === 'Dashboard'" class="space-y-6">
+          <!-- Alerts Section -->
+          <section v-if="alerts.length > 0" class="space-y-3">
+            <div v-for="alert in alerts" :key="alert.id" :class="['alert', alertClass(alert.level), alert.level === 'error' ? 'alert-highlight' : '']">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="font-medium">{{ alert.title }}</p>
+                  <p class="text-sm mt-1 opacity-90">{{ alert.message }}</p>
+                </div>
+                <span class="text-xs px-2 py-1 rounded" :class="alert.level === 'error' ? 'bg-red-500/20 text-red-300' : alert.level === 'warning' ? 'bg-amber-500/20 text-amber-300' : 'bg-blue-500/20 text-blue-300'">{{ alert.level }}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Empty State for Alerts -->
+          <section v-else class="empty-state panel rounded-2xl">
+            <div class="empty-state-icon">📊</div>
+            <p class="text-lg font-medium">No Alerts</p>
+            <p class="text-sm mt-2">All systems operating normally</p>
+          </section>
+
           <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <div v-for="card in overviewCards" :key="card.title" class="panel rounded-2xl p-5 shadow-lg">
+            <div v-for="card in overviewCards" :key="card.title" class="panel rounded-2xl p-5 shadow-lg" :class="{ 'border-red-500/50': card.status === 'error', 'border-amber-500/50': card.status === 'warning' }">
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <p class="text-sm text-slate-400">{{ card.title }}</p>
@@ -65,7 +132,10 @@
                 <h2 class="text-lg font-semibold">资源与异常趋势</h2>
                 <span class="text-xs text-slate-500">最近刷新：{{ lastUpdatedLabel }}</span>
               </div>
-              <div id="trendChart" class="h-80 w-full"></div>
+              <div v-if="chartData.length > 0" id="trendChart" class="h-80 w-full"></div>
+              <div v-else class="empty-state h-80">
+                <p class="text-sm">No chart data available</p>
+              </div>
             </div>
 
             <div class="panel rounded-2xl p-5 shadow-lg space-y-4">
@@ -88,20 +158,26 @@
               <input v-model="containerFilter" placeholder="搜索容器名" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none" />
             </div>
             <div class="space-y-3">
-              <div v-for="item in filteredContainers" :key="item.ID || item.Names || item.Image" class="panel-elevated rounded-xl p-4 flex items-center justify-between gap-4">
-                <div>
-                  <p class="font-medium">{{ item.Names || 'unknown-container' }}</p>
-                  <p class="text-sm text-slate-400">{{ item.Image || 'unknown-image' }}</p>
-                  <p class="mt-1 text-xs text-slate-500">{{ item.Status || 'unknown-status' }}</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button @click="containerAction('start', item.Names)" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs">Start</button>
-                  <button @click="containerAction('stop', item.Names)" class="rounded-lg bg-rose-600 px-3 py-2 text-xs">Stop</button>
-                  <button @click="containerAction('restart', item.Names)" class="rounded-lg bg-amber-500 px-3 py-2 text-xs text-slate-900">Restart</button>
-                  <button @click="openLogs(item.Names)" class="rounded-lg bg-slate-700 px-3 py-2 text-xs">Logs</button>
-                </div>
+              <div v-if="containers.length === 0" class="empty-state panel-elevated rounded-xl">
+                <div class="empty-state-icon">📦</div>
+                <p class="text-lg font-medium">No Containers</p>
+                <p class="text-sm mt-2">No containers found. Check if Docker is running.</p>
               </div>
-              <div v-if="!filteredContainers.length" class="rounded-xl border border-dashed border-slate-700 p-6 text-sm text-slate-500">暂无容器数据</div>
+              <template v-else>
+                <div v-for="item in filteredContainers" :key="item.ID || item.Names || item.Image" class="panel-elevated rounded-xl p-4 flex items-center justify-between gap-4" :class="{ 'border-red-500/30': isContainerError(item) }">
+                  <div>
+                    <p class="font-medium">{{ item.Names || 'unknown-container' }}</p>
+                    <p class="text-sm text-slate-400">{{ item.Image || 'unknown-image' }}</p>
+                    <p class="mt-1 text-xs" :class="{ 'status-error': isContainerError(item), 'status-success': (item.Status || '').includes('Up'), 'status-unknown': !(item.Status || '').includes('Up') }">{{ item.Status || 'unknown-status' }}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button @click="containerAction('start', item.Names)" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs hover:bg-emerald-500">Start</button>
+                    <button @click="containerAction('stop', item.Names)" class="rounded-lg bg-rose-600 px-3 py-2 text-xs hover:bg-rose-500">Stop</button>
+                    <button @click="containerAction('restart', item.Names)" class="rounded-lg bg-amber-500 px-3 py-2 text-xs text-slate-900 hover:bg-amber-400">Restart</button>
+                    <button @click="openLogs(item.Names)" class="rounded-lg bg-slate-700 px-3 py-2 text-xs hover:bg-slate-600">Logs</button>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
 
@@ -110,21 +186,68 @@
             <div class="mt-4 space-y-3 text-sm">
               <div class="panel-elevated rounded-xl p-4">
                 <p class="text-slate-400">当前容器</p>
-                <p class="mt-1">{{ currentLogName || '未选择' }}</p>
+                <p class="mt-1 font-medium">{{ currentLogName || '未选择' }}</p>
               </div>
               <div class="panel-elevated rounded-xl p-4">
                 <p class="text-slate-400">日志内容</p>
-                <pre class="mt-2 text-xs text-slate-300 max-h-[28rem] overflow-auto">{{ logsContent || '点击 Logs 查看日志' }}</pre>
+                <div v-if="logsContent === 'Loading...' && !logsError" class="text-center py-8">
+                  <div class="spinner mx-auto w-6 h-6 border-2 border-slate-500 border-t-transparent"></div>
+                  <p class="mt-2 text-xs text-slate-500">Loading logs...</p>
+                </div>
+                <div v-else-if="logsError" class="error-state">
+                  <p class="text-sm">Failed to load logs</p>
+                  <p class="text-xs mt-1">{{ logsError }}</p>
+                </div>
+                <pre v-else class="mt-2 text-xs text-slate-300 max-h-[28rem] overflow-auto">{{ logsContent || '点击 Logs 查看日志' }}</pre>
               </div>
             </div>
           </div>
         </section>
 
-        <section v-if="activeTab === 'Storage'" class="panel rounded-2xl p-5 shadow-lg"><h2 class="text-lg font-semibold">Storage</h2><pre class="mt-4 text-sm text-slate-300">{{ pretty(storage) }}</pre></section>
-        <section v-if="activeTab === 'Network'" class="panel rounded-2xl p-5 shadow-lg"><h2 class="text-lg font-semibold">Network</h2><pre class="mt-4 text-sm text-slate-300">{{ pretty(network) }}</pre></section>
+        <section v-if="activeTab === 'Storage'" class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Storage</h2>
+              <span v-if="storageError" class="text-xs text-rose-400">Error loading data</span>
+            </div>
+            <div v-if="storageError" class="error-state">
+              <p class="text-sm">Failed to load storage data</p>
+              <p class="text-xs mt-1">{{ storageError }}</p>
+            </div>
+            <pre v-else class="mt-4 text-sm text-slate-300">{{ pretty(storage) }}</pre>
+          </section>
+        <section v-if="activeTab === 'Network'" class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Network</h2>
+              <span v-if="networkError" class="text-xs text-rose-400">Error loading data</span>
+            </div>
+            <div v-if="networkError" class="error-state">
+              <p class="text-sm">Failed to load network data</p>
+              <p class="text-xs mt-1">{{ networkError }}</p>
+            </div>
+            <pre v-else class="mt-4 text-sm text-slate-300">{{ pretty(network) }}</pre>
+          </section>
         <section v-if="activeTab === 'Health'" class="grid gap-6 xl:grid-cols-2">
-          <div class="panel rounded-2xl p-5 shadow-lg"><h2 class="text-lg font-semibold">Health</h2><pre class="mt-4 text-sm text-slate-300">{{ pretty(health) }}</pre></div>
-          <div class="panel rounded-2xl p-5 shadow-lg"><h2 class="text-lg font-semibold">Action Feedback</h2><pre class="mt-4 text-sm text-slate-300">{{ actionFeedback }}</pre></div>
+          <div class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Health</h2>
+              <span v-if="healthError" class="text-xs text-rose-400">Error loading data</span>
+            </div>
+            <div v-if="healthError" class="error-state">
+              <p class="text-sm">Failed to load health data</p>
+              <p class="text-xs mt-1">{{ healthError }}</p>
+            </div>
+            <pre v-else class="mt-4 text-sm text-slate-300">{{ pretty(health) }}</pre>
+          </div>
+          <div class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Action Feedback</h2>
+              <span class="text-xs text-slate-500">实时操作反馈</span>
+            </div>
+            <div v-if="actionFeedback.startsWith('Error:')" class="error-state">
+              <p class="text-sm">{{ actionFeedback }}</p>
+            </div>
+            <pre v-else class="mt-4 text-sm text-slate-300">{{ actionFeedback }}</pre>
+          </div>
         </section>
       </main>
     </div>
@@ -139,6 +262,8 @@
             activeTab: 'Dashboard',
             autoRefresh: false,
             timer: null,
+            loading: false,
+            debugMode: false,
             overview: null,
             containers: [],
             storage: null,
@@ -147,10 +272,16 @@
             containerFilter: '',
             currentLogName: '',
             logsContent: '',
+            logsError: '',
             acceptanceMessage: '尚未执行',
             actionFeedback: '等待操作...',
             lastUpdatedLabel: '-',
             chart: null,
+            toast: { show: false, message: '', type: 'info' },
+            alerts: [],
+            storageError: '',
+            networkError: '',
+            healthError: '',
           };
         },
         computed: {
@@ -170,10 +301,14 @@
             if (!keyword) return this.containers;
             return this.containers.filter(item => String(item.Names || '').toLowerCase().includes(keyword));
           },
+          toastClass() { return `toast-${this.toast.type}`; },
         },
         mounted() {
           this.refreshAll();
           this.$nextTick(() => this.initChart());
+          // Enable debug mode if URL has ?debug=1
+          const urlParams = new URLSearchParams(window.location.search);
+          this.debugMode = urlParams.get('debug') === '1';
         },
         watch: {
           autoRefresh(enabled) {
@@ -188,11 +323,46 @@
             return { title, value: block?.data?.total ?? block?.data?.context ?? block?.status ?? '--', status: block?.status || 'unknown', message: block?.message || '暂无数据' };
           },
           pretty(value) { return JSON.stringify(value, null, 2) || '{}'; },
+          alertClass(level) { return `alert-${level}`; },
+          showToast(message, type = 'info') {
+            this.toast = { show: true, message, type };
+            setTimeout(() => this.toast.show = false, 3000);
+          },
+          updateAlerts() {
+            const alerts = [];
+            const data = this.overview?.data || {};
+            
+            // Check for errors in each subsystem
+            if (data.colima?.status === 'error') {
+              alerts.push({ id: 'colima-error', level: 'error', title: 'Colima Error', message: data.colima.message || 'Unknown error' });
+            }
+            if (data.docker_context?.status === 'error') {
+              alerts.push({ id: 'docker-error', level: 'error', title: 'Docker Context Error', message: data.docker_context.message || 'Unknown error' });
+            }
+            if (data.omxl?.status === 'error') {
+              alerts.push({ id: 'omxl-error', level: 'error', title: 'omxl Service Error', message: data.omxl.message || 'Unknown error' });
+            }
+            if (data.acceptance?.status === 'error') {
+              alerts.push({ id: 'acceptance-error', level: 'error', title: 'Acceptance Failed', message: data.acceptance.message || 'Unknown error' });
+            }
+            
+            // Check for warnings
+            if (data.colima?.status === 'warning') {
+              alerts.push({ id: 'colima-warning', level: 'warning', title: 'Colima Warning', message: data.colima.message || '' });
+            }
+            
+            this.alerts = alerts;
+          },
+          isContainerError(item) {
+            const status = (item.Status || '').toLowerCase();
+            return status.includes('unhealthy') || status.includes('error') || status.includes('exited');
+          },
           async fetchJson(path, options = {}) {
             const res = await fetch(`${this.apiBase}${path}`, options);
             return await res.json();
           },
           async refreshAll() {
+            this.loading = true;
             try {
               const [overview, containers, storage, network, health] = await Promise.all([
                 this.fetchJson('/api/status/overview'),
@@ -201,9 +371,24 @@
                 this.fetchJson('/api/status/network'),
                 this.fetchJson('/api/status/health'),
               ]);
-              this.overview = overview; this.containers = containers?.data?.items || []; this.storage = storage; this.network = network; this.health = health;
-              this.acceptanceMessage = overview?.data?.acceptance?.message || this.acceptanceMessage; this.lastUpdatedLabel = new Date().toLocaleTimeString(); this.updateChart();
-            } catch (error) { this.actionFeedback = `refresh failed: ${error.message}`; }
+              this.overview = overview; 
+              this.containers = containers?.data?.items || []; 
+              this.storage = storage; 
+              this.network = network; 
+              this.health = health;
+              this.storageError = '';
+              this.networkError = '';
+              this.healthError = '';
+              this.acceptanceMessage = overview?.data?.acceptance?.message || this.acceptanceMessage; 
+              this.lastUpdatedLabel = new Date().toLocaleTimeString(); 
+              this.updateAlerts();
+              this.updateChart();
+            } catch (error) { 
+              this.actionFeedback = `refresh failed: ${error.message}`;
+              this.showToast(`Refresh failed: ${error.message}`, 'error');
+            } finally {
+              this.loading = false;
+            }
           },
           async runAcceptance() {
             try {
