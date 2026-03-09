@@ -45,6 +45,10 @@ STATUS_LABELS = {
     "host": "主机",
     "test": "测试机",
     "local": "本机",
+    "simulated": "模拟",
+    "shared-host": "共享宿主",
+    "remote-forward": "远端转发",
+    "remote-placeholder": "占位回退",
 }
 
 
@@ -282,6 +286,18 @@ def maybe_auto_refresh() -> None:
         st.session_state["fleet_first_render_done"] = True
 
 
+def machine_flags(machine: dict) -> list[str]:
+    tags = machine.get("tags", []) or []
+    flags: list[str] = []
+    if "simulated" in tags:
+        flags.append("模拟环境")
+    if "shared-host" in tags:
+        flags.append("共享宿主")
+    if machine.get("machine_id") in {"a1-test", "a2-test"}:
+        flags.append("非独立物理机")
+    return flags
+
+
 def issue_badge(online_status: str, warn: int, critical: int) -> str:
     if critical > 0 or online_status == "offline":
         return "bad"
@@ -320,6 +336,8 @@ def render_status_page() -> None:
             machine.get("security", {}).get("warn", 0),
             machine.get("security", {}).get("critical", 0),
         )
+        flags = machine_flags(machine)
+        flag_html = ''.join([f"<span class='pill warn'>{flag}</span>" for flag in flags])
         st.markdown(
             f"<div class='machine-card'>"
             f"<div class='machine-name'>{machine.get('machine_name')}</div>"
@@ -328,6 +346,7 @@ def render_status_page() -> None:
             f"<span class='pill'>网关：{zh(machine.get('gateway', {}).get('status'))}</span>"
             f"<span class='pill'>节点：{zh(machine.get('node', {}).get('status'))}</span>"
             f"<span class='pill'>模型：{machine.get('provider', {}).get('model')}</span>"
+            f"{flag_html}"
             f"<div class='row-note'>最近心跳：{time_ago(machine.get('last_seen', ''))} ｜ 活跃会话：{machine.get('sessions', {}).get('active_count', 0)} ｜ 风险：告警 {machine.get('security', {}).get('warn', 0)} / 严重 {machine.get('security', {}).get('critical', 0)}</div>"
             f"</div>",
             unsafe_allow_html=True,
@@ -349,6 +368,8 @@ def render_machines_page() -> None:
             machine.get("security", {}).get("warn", 0),
             machine.get("security", {}).get("critical", 0),
         )
+        flags = machine_flags(machine)
+        flag_html = ''.join([f"<span class='pill warn'>{flag}</span>" for flag in flags])
         st.markdown(
             f"<div class='machine-card'>"
             f"<div class='machine-name'>{machine.get('machine_name')}</div>"
@@ -356,6 +377,7 @@ def render_machines_page() -> None:
             f"<span class='pill'>编号：{machine.get('machine_id')}</span>"
             f"<span class='pill'>角色：{zh(machine.get('role'))}</span>"
             f"<span class='pill'>所有者：{zh(machine.get('owner'))}</span>"
+            f"{flag_html}"
             f"<div class='row-note'>面板地址：{machine.get('gateway', {}).get('dashboard_url')}</div>"
             f"<div class='row-note'>模型：{machine.get('provider', {}).get('model')} ｜ 上下文：{machine.get('provider', {}).get('context_window')} ｜ 沙箱：{zh(machine.get('sandbox', {}).get('status'))}</div>"
             f"<div class='row-note'>安全告警：{machine.get('security', {}).get('warn')} ｜ 严重问题：{machine.get('security', {}).get('critical')} ｜ 最近可见：{time_ago(machine.get('last_seen', ''))}</div>"
@@ -383,10 +405,12 @@ def render_chat_page() -> None:
     left, middle, right = st.columns([1.05, 1.15, 2.5])
     with left:
         panel("目标机器", "这里显示当前所选机器、角色、在线状态与模型信息。")
+        flag_html = ''.join([f"<span class='pill warn'>{flag}</span>" for flag in machine_flags(selected_machine)])
         st.markdown(
             f"<span class='pill'>{selected_machine.get('machine_name')}</span>"
             f"<span class='pill'>{zh(selected_machine.get('role'))}</span>"
-            f"<span class='pill'>{zh(selected_machine.get('online_status'))}</span>",
+            f"<span class='pill'>{zh(selected_machine.get('online_status'))}</span>"
+            f"{flag_html}",
             unsafe_allow_html=True,
         )
         if agents.get("error"):

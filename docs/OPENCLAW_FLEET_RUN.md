@@ -118,6 +118,6 @@ bash scripts/bootstrap_openclaw_fleet_remote.sh
 - 正式反代配置模板
 
 ## 当前剩余限制
-- remote session message forwarding 还在收尾
-- 当前 host -> a1-test 的状态/agent/session 拉取已打通
-- 聊天 POST 已接近闭环，但仍需最终验证 `mode=remote-forward`
+- a1-test / a2-test 当前属于 simulated + shared-host 模式，仅用于本机多实例联调
+- host -> a1-test 聊天转发已完成，`mode=remote-forward` 已实测通过
+- 真正独立多机验证仍需迁移到独立物理机或独立虚拟机
