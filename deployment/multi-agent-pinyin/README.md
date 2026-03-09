@@ -29,15 +29,20 @@
 - `authHeader: true`
 - `injectNumCtxForOpenAICompat: false`
 
-这样做的目的：减少 provider 命名与兼容层漂移，直接沿用已经通过 smoke/test/压测验证的那套配置。
+## A1 当前运行策略
+由于容器内 docker client 与宿主机 daemon 存在 API 版本差异，当前 worker 先采用：
+- **A1 主框架保留**
+- **sandbox.mode = off**
 
-## A1 运行要求
-A1 是 embedded agent 路线，worker 容器内必须满足：
-- 容器里有 `docker` 命令
-- 挂载宿主机 `/var/run/docker.sock`
-- OpenClaw sandbox 可以正常起子沙箱
+这样可以先把：
+- 角色提示词
+- session
+- workspace
+- tool 调用
+- 调度链
 
-当前 `Dockerfile` 与 `docker-compose.yml` 已按这个要求调整。
+全部跑通，不被 sandbox API 兼容问题阻塞。
+后续如果需要，再单独升级容器内 docker client 或切换另一种沙箱策略。
 
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
@@ -54,7 +59,7 @@ A1 是 embedded agent 路线，worker 容器内必须满足：
 - `docker logs worker-ceshi`
 
 ## 下一步
-当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通 + A1 sandbox 可执行”。
+当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通 + A1 调度可执行”。
 后续再接入：
 - 宿主机总控 → `worker-chanpin` 的派单
 - `worker-chanpin` → `worker-houduan/qianduan/ceshi` 的任务分发

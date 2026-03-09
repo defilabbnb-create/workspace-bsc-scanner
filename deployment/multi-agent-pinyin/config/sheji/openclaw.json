@@ -42,7 +42,7 @@
       },
       "workspace": "/workspace",
       "sandbox": {
-        "mode": "all",
+        "mode": "off",
         "workspaceAccess": "rw"
       }
     }
