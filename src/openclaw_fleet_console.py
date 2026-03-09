@@ -362,7 +362,10 @@ def safe_post(path: str, payload: dict | None = None) -> dict:
 
 def get_machine_options() -> list[dict]:
     data = safe_get("/api/fleet/machines")
-    return data.get("machines", []) if not data.get("error") else []
+    if not data.get("error"):
+        return data.get("machines", [])
+    fallback = st.session_state.get("fleet_last_good_machines")
+    return fallback or []
 
 
 def time_ago(value: str) -> str:
@@ -456,6 +459,7 @@ def render_status_page() -> None:
     if data.get("error"):
         st.error(data["error"])
         return
+    st.session_state["fleet_last_good_machines"] = data.get("machines", [])
 
     fleet = summary.get("fleet", {}) if not summary.get("error") else {}
     col1, col2, col3, col4, col5 = st.columns(5)
@@ -519,6 +523,7 @@ def render_machines_page() -> None:
     if data.get("error"):
         st.error(data["error"])
         return
+    st.session_state["fleet_last_good_machines"] = data.get("machines", [])
 
     for machine in data.get("machines", []):
         badge = issue_badge(
@@ -551,6 +556,7 @@ def render_chat_page() -> None:
     if not machines:
         st.error("无法加载机器列表")
         return
+    st.session_state["fleet_last_good_machines"] = machines
 
     machine_map = {m["machine_name"]: m for m in machines}
     selected_machine_name = st.selectbox("选择目标机器", list(machine_map.keys()))
@@ -588,7 +594,7 @@ def render_chat_page() -> None:
                     unsafe_allow_html=True,
                 )
         st.markdown("</div>", unsafe_allow_html=True)
-
+        
     session_items = sessions.get("sessions", []) if not sessions.get("error") else []
     session_map = {item["session_key"]: item for item in session_items}
     selected_session = st.session_state.get(f"fleet_selected_session_{machine_id}")
@@ -659,6 +665,7 @@ def render_infra_page() -> None:
     if not machines:
         st.error("无法加载机器列表")
         return
+    st.session_state["fleet_last_good_machines"] = machines
 
     machine_map = {m["machine_name"]: m for m in machines}
     selected_machine_name = st.selectbox("选择基础设施机器", list(machine_map.keys()), key="infra_machine")
@@ -673,7 +680,7 @@ def render_infra_page() -> None:
         "restart": "重启 Colima",
     }
     for idx, action in enumerate(["status", "start", "stop", "restart"]):
-        if controls[idx].button(action_labels[action], use_container_width=True, key=f"infra_{machine_id}_{action}"):
+        if controls[idx].button(action_labels[action], width="stretch", key=f"infra_{machine_id}_{action}"):
             result = safe_post(f"/api/fleet/machines/{machine_id}/infra/colima/{action}")
             if result.get("error"):
                 st.error(result["error"])
@@ -686,6 +693,7 @@ def render_infra_page() -> None:
     if data.get("error"):
         st.error(data["error"])
         return
+    st.session_state["fleet_last_good_machines"] = data.get("machines", [])
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("机器编号", machine_id)
@@ -702,12 +710,12 @@ def render_infra_page() -> None:
     containers = data.get("containers", [])
     if containers:
         st.markdown("### 容器列表")
-        st.dataframe(pd.DataFrame(containers), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(containers), width="stretch", hide_index=True)
 
     oc_containers = data.get("openclaw_containers", [])
     if oc_containers:
         st.markdown("### OpenClaw 相关容器")
-        st.dataframe(pd.DataFrame(oc_containers), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(oc_containers), width="stretch", hide_index=True)
 
 
 inject_styles()
@@ -722,7 +730,7 @@ with st.sidebar:
     auto_refresh = st.toggle("开启自动刷新（仅状态页）", value=st.session_state.get("fleet_auto_refresh", False))
     st.session_state["fleet_auto_refresh"] = auto_refresh
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-    if st.button("立即刷新", use_container_width=True):
+    if st.button("立即刷新", width="stretch"):
         st.session_state["fleet_last_refresh_ts"] = time.time()
         cached_get.clear()
         st.rerun()
