@@ -1,11 +1,12 @@
 {
   "providers": {
-    "omlx": {
+    "ollama": {
       "baseUrl": "http://host.docker.internal:8000/v1",
       "apiKey": "3317",
       "auth": "api-key",
       "api": "openai-completions",
       "injectNumCtxForOpenAICompat": false,
+      "headers": {},
       "authHeader": true,
       "models": [
         {

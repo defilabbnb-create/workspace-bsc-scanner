@@ -20,6 +20,18 @@
 - `qianduan`：前端
 - `ceshi`：测试
 
+## 配置基线
+当前 worker 默认直接复用之前 A1 容器验证通过的本地模型链路：
+- provider 名：`ollama`
+- `baseUrl`: `http://host.docker.internal:8000/v1`
+- `apiKey`: `3317`
+- model: `Qwen3.5-122B-A10B-MLX-9bit-finetuned`
+- `authHeader: true`
+- `injectNumCtxForOpenAICompat: false`
+- `supportsTools: true`
+
+这样做的目的：减少 provider 命名与兼容层漂移，直接沿用已经通过 smoke/test/压测验证的那套配置。
+
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
 2. 确认宿主机 oMLX 可访问：`curl http://127.0.0.1:8000/v1/models -H 'Authorization: Bearer 3317'`
