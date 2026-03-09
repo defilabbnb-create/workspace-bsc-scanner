@@ -816,7 +816,7 @@ def fleet_messages(session_key: str):
 @app.route("/api/fleet/sessions/<session_key>/messages", methods=["POST"])
 def fleet_send_message(session_key: str):
     payload = request.get_json(silent=True) or {}
-    message = (payload.get("message") or "").strip()
+    message = (payload.get("message") or payload.get("content") or "").strip()
     if not message:
         return jsonify({"error": True, "code": "INVALID_REQUEST", "message": "message is required"}), 400
     result = repo.append_message(session_key, message)
