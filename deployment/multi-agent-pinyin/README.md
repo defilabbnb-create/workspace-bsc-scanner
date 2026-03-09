@@ -8,6 +8,8 @@
 - `scripts/build.sh`：构建镜像（`docker build -t openclaw-worker:latest .`）
 - `scripts/up.sh`：启动容器
 - `scripts/check.sh`：查看状态与关键日志
+- `scripts/demo_flow.sh`：运行 demo-project 最小角色闭环
+- `scripts/demo_accept.sh`：检查 demo-project 最小验收结果
 - `vendor/openclaw/`：从宿主机复制的 OpenClaw 运行时，用于离线构建镜像
 - `config/<role>/openclaw.json`：每个角色独立配置
 - `prompts/prompt-*.md`：每个角色独立系统提示词
@@ -49,7 +51,9 @@
 2. 确认宿主机 oMLX 可访问：`curl http://127.0.0.1:8000/v1/models -H 'Authorization: Bearer 3317'`
 3. 构建镜像：`bash scripts/build.sh`
 4. 启动：`bash scripts/up.sh`
-5. 验收：`bash scripts/check.sh`
+5. 基础检查：`bash scripts/check.sh`
+6. 跑 demo 闭环：`bash scripts/demo_flow.sh`
+7. 跑 demo 验收：`bash scripts/demo_accept.sh`
 
 ## 手工验收建议
 - `docker compose ps`
