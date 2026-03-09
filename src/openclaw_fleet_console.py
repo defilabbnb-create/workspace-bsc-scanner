@@ -15,6 +15,8 @@ import streamlit as st
 
 API_BASE = os.getenv("OPENCLAW_FLEET_API", "http://127.0.0.1:8765")
 AUTO_REFRESH_SECONDS = int(os.getenv("OPENCLAW_FLEET_REFRESH", "20"))
+HTTP = requests.Session()
+HTTP.trust_env = False
 
 st.set_page_config(
     page_title="OpenClaw Fleet Console",
@@ -105,7 +107,7 @@ def panel(title: str, desc: str = "") -> None:
 
 def safe_get(path: str) -> dict:
     try:
-        response = requests.get(f"{API_BASE}{path}", timeout=6)
+        response = HTTP.get(f"{API_BASE}{path}", timeout=6)
         response.raise_for_status()
         return response.json()
     except Exception as exc:
@@ -114,7 +116,7 @@ def safe_get(path: str) -> dict:
 
 def safe_post(path: str, payload: dict | None = None) -> dict:
     try:
-        response = requests.post(f"{API_BASE}{path}", json=payload or {}, timeout=120)
+        response = HTTP.post(f"{API_BASE}{path}", json=payload or {}, timeout=120)
         response.raise_for_status()
         return response.json()
     except Exception as exc:
