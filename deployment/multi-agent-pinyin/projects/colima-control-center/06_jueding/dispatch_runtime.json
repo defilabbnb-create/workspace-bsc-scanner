@@ -1,0 +1,47 @@
+{
+  "project_id": "colima-control-center",
+  "updated_at": "2026-03-10T07:04:00+08:00",
+  "active_runs": [
+    {
+      "task_id": "task-007A",
+      "label": "ccc-task-007-qianduan-122b",
+      "role": "qianduan",
+      "model": "omlx-122b",
+      "status": "running",
+      "owner_scope": ["03_qianduan/index.html#dashboard-alerts"],
+      "started_at": "2026-03-10T06:51:49+08:00",
+      "timeout_seconds": 2400
+    },
+    {
+      "task_id": "task-007B",
+      "label": "ccc-task-007-qianduan-122b",
+      "role": "qianduan",
+      "model": "omlx-122b",
+      "status": "running",
+      "owner_scope": ["03_qianduan/index.html#containers-logs", "03_qianduan/components.md"],
+      "started_at": "2026-03-10T06:51:49+08:00",
+      "timeout_seconds": 2400
+    }
+  ],
+  "completed_runs": [
+    {
+      "task_id": "task-006A",
+      "label": "ccc-task-006-houduan-122b",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "status": "done",
+      "commit": "73c20ccb",
+      "ended_at": "2026-03-10T07:03:44+08:00"
+    }
+  ],
+  "recent_failures": [
+    {
+      "task_id": "task-006",
+      "label": "ccc-task-006-houduan",
+      "role": "houduan",
+      "model": "omlx-9b",
+      "status": "timeout",
+      "resolution": "killed_and_respawned_on_122b"
+    }
+  ]
+}

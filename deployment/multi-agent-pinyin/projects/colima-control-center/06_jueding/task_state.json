@@ -1,0 +1,60 @@
+{
+  "project_id": "colima-control-center",
+  "version": 1,
+  "updated_at": "2026-03-10T07:04:00+08:00",
+  "workflow": {
+    "phase": "sprint-1-parallel-subtasks",
+    "state": "running",
+    "entrypoint": "06_jueding/sprint-1-subtasks-routing.json"
+  },
+  "tasks": {
+    "task-006A": {
+      "role": "houduan",
+      "status": "done",
+      "owner_files": ["02_houduan/system_probe.py", "02_houduan/alerts_rules.md"],
+      "depends_on": [],
+      "commit": "73c20ccb",
+      "next_step": "merge_into_backend-line"
+    },
+    "task-006B": {
+      "role": "houduan",
+      "status": "ready_to_dispatch",
+      "owner_files": ["02_houduan/control_api.py"],
+      "depends_on": [],
+      "commit": null,
+      "next_step": "dispatch_122b"
+    },
+    "task-007A": {
+      "role": "qianduan",
+      "status": "running",
+      "owner_files": ["03_qianduan/index.html#dashboard-alerts"],
+      "depends_on": [],
+      "commit": null,
+      "next_step": "wait_for_122b_result"
+    },
+    "task-007B": {
+      "role": "qianduan",
+      "status": "running",
+      "owner_files": ["03_qianduan/index.html#containers-logs", "03_qianduan/components.md"],
+      "depends_on": [],
+      "commit": null,
+      "next_step": "wait_for_122b_result"
+    },
+    "task-008A": {
+      "role": "ceshi",
+      "status": "ready_to_dispatch",
+      "owner_files": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
+      "depends_on": [],
+      "commit": null,
+      "next_step": "dispatch_when_frontend_settles"
+    },
+    "task-008B": {
+      "role": "ceshi",
+      "status": "blocked",
+      "owner_files": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
+      "depends_on": ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A"],
+      "commit": null,
+      "next_step": "wait_for_dependencies"
+    }
+  }
+}
