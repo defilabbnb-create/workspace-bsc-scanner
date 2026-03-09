@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   worker-chanpin:
     image: openclaw-worker:latest
@@ -7,6 +5,11 @@ services:
     restart: unless-stopped
     environment:
       OPENCLAW_STATE_DIR: /state
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+      OPENCLAW_PORT: "18801"
+      ROLE_NAME: chanpin
+      ROLE_PROMPT_PATH: /workspace/prompts/prompt-chanpin.md
+      OPENCLAW_GATEWAY_TOKEN: CHANPIN_TOKEN
     volumes:
       - ./state/chanpin:/state
       - ./config/chanpin/openclaw.json:/root/.openclaw/openclaw.json:ro
@@ -23,6 +26,11 @@ services:
     restart: unless-stopped
     environment:
       OPENCLAW_STATE_DIR: /state
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+      OPENCLAW_PORT: "18802"
+      ROLE_NAME: sheji
+      ROLE_PROMPT_PATH: /workspace/prompts/prompt-sheji.md
+      OPENCLAW_GATEWAY_TOKEN: SHEJI_TOKEN
     volumes:
       - ./state/sheji:/state
       - ./config/sheji/openclaw.json:/root/.openclaw/openclaw.json:ro
@@ -39,6 +47,11 @@ services:
     restart: unless-stopped
     environment:
       OPENCLAW_STATE_DIR: /state
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+      OPENCLAW_PORT: "18803"
+      ROLE_NAME: houduan
+      ROLE_PROMPT_PATH: /workspace/prompts/prompt-houduan.md
+      OPENCLAW_GATEWAY_TOKEN: HOUDUAN_TOKEN
     volumes:
       - ./state/houduan:/state
       - ./config/houduan/openclaw.json:/root/.openclaw/openclaw.json:ro
@@ -55,6 +68,11 @@ services:
     restart: unless-stopped
     environment:
       OPENCLAW_STATE_DIR: /state
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+      OPENCLAW_PORT: "18804"
+      ROLE_NAME: qianduan
+      ROLE_PROMPT_PATH: /workspace/prompts/prompt-qianduan.md
+      OPENCLAW_GATEWAY_TOKEN: QIANDUAN_TOKEN
     volumes:
       - ./state/qianduan:/state
       - ./config/qianduan/openclaw.json:/root/.openclaw/openclaw.json:ro
@@ -71,6 +89,11 @@ services:
     restart: unless-stopped
     environment:
       OPENCLAW_STATE_DIR: /state
+      OPENCLAW_CONFIG_PATH: /root/.openclaw/openclaw.json
+      OPENCLAW_PORT: "18805"
+      ROLE_NAME: ceshi
+      ROLE_PROMPT_PATH: /workspace/prompts/prompt-ceshi.md
+      OPENCLAW_GATEWAY_TOKEN: CESHI_TOKEN
     volumes:
       - ./state/ceshi:/state
       - ./config/ceshi/openclaw.json:/root/.openclaw/openclaw.json:ro

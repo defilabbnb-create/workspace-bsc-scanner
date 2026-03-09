@@ -47,10 +47,10 @@
     "port": 18805,
     "auth": {
       "mode": "token",
-      "token": "CESHI_TOKEN"
+      "token": "17296fb7cb54cdfcf51e93f2514aa8fb947b4eea260d71d3"
     },
     "remote": {
-      "token": "CESHI_TOKEN"
+      "token": "17296fb7cb54cdfcf51e93f2514aa8fb947b4eea260d71d3"
     }
   },
   "commands": {

@@ -47,10 +47,10 @@
     "port": 18802,
     "auth": {
       "mode": "token",
-      "token": "SHEJI_TOKEN"
+      "token": "160179c30e8c3a2b00962ccc3a0e8ab5e16d56eb93cc8fc8"
     },
     "remote": {
-      "token": "SHEJI_TOKEN"
+      "token": "160179c30e8c3a2b00962ccc3a0e8ab5e16d56eb93cc8fc8"
     }
   },
   "commands": {

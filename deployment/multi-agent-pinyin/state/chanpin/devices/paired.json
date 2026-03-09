@@ -1,0 +1,43 @@
+{
+  "a67b6b4dc94178581e387820e375c1d2874c3265cf0ee5fda012c57be4730785": {
+    "deviceId": "a67b6b4dc94178581e387820e375c1d2874c3265cf0ee5fda012c57be4730785",
+    "publicKey": "pIyL_teH_agTa1UR711lXJ1qcUnzm8WdEY85L0q6STQ",
+    "platform": "linux",
+    "clientId": "cli",
+    "clientMode": "cli",
+    "role": "operator",
+    "roles": [
+      "operator"
+    ],
+    "scopes": [
+      "operator.admin",
+      "operator.read",
+      "operator.write",
+      "operator.approvals",
+      "operator.pairing"
+    ],
+    "approvedScopes": [
+      "operator.admin",
+      "operator.read",
+      "operator.write",
+      "operator.approvals",
+      "operator.pairing"
+    ],
+    "tokens": {
+      "operator": {
+        "token": "QobONLtSQQo-1q96L60jYzDjL5VhjbFWqMdc0Vv8l5g",
+        "role": "operator",
+        "scopes": [
+          "operator.admin",
+          "operator.approvals",
+          "operator.pairing",
+          "operator.read",
+          "operator.write"
+        ],
+        "createdAtMs": 1773079796785
+      }
+    },
+    "createdAtMs": 1773079796785,
+    "approvedAtMs": 1773079796785
+  }
+}

@@ -47,10 +47,10 @@
     "port": 18803,
     "auth": {
       "mode": "token",
-      "token": "HOUDUAN_TOKEN"
+      "token": "87d2ed09b0bf0781ea57bd40fc31f749bb9ba952560607f1"
     },
     "remote": {
-      "token": "HOUDUAN_TOKEN"
+      "token": "87d2ed09b0bf0781ea57bd40fc31f749bb9ba952560607f1"
     }
   },
   "commands": {

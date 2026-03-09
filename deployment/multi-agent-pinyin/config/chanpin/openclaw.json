@@ -47,10 +47,10 @@
     "port": 18801,
     "auth": {
       "mode": "token",
-      "token": "CHANPIN_TOKEN"
+      "token": "11ee033f82ce79fcb36ff5d58e8cd89c90072165ab9e3d7e"
     },
     "remote": {
-      "token": "CHANPIN_TOKEN"
+      "token": "11ee033f82ce79fcb36ff5d58e8cd89c90072165ab9e3d7e"
     }
   },
   "commands": {

@@ -2,6 +2,13 @@
 
 ## 目录说明
 - `docker-compose.yml`：五个 worker 的初版编排
+- `Dockerfile`：`openclaw-worker` 镜像定义
+- `docker/entrypoint.sh`：容器启动入口
+- `scripts/init.sh`：初始化 state 与 gateway token
+- `scripts/build.sh`：构建镜像
+- `scripts/up.sh`：启动容器
+- `scripts/check.sh`：查看状态与关键日志
+- `vendor/openclaw/`：从宿主机复制的 OpenClaw 运行时，用于离线构建镜像
 - `config/<role>/openclaw.json`：每个角色独立配置
 - `prompts/prompt-*.md`：每个角色独立系统提示词
 - `projects/demo-project/`：示例项目目录
@@ -13,19 +20,26 @@
 - `qianduan`：前端
 - `ceshi`：测试
 
-## 部署步骤
-1. 准备基础目录：
-   - `state/chanpin` `state/sheji` `state/houduan` `state/qianduan` `state/ceshi`
-   - `config/chanpin` `config/sheji` `config/houduan` `config/qianduan` `config/ceshi`
-2. 给每个角色放入独立 `openclaw.json`
-3. 确认宿主机 oMLX 可访问：`http://127.0.0.1:8000/v1/models`
-4. 启动：`docker compose up -d`
-5. 逐个验收：
-   - `worker-chanpin` → 最小回复
-   - `worker-houduan` → 写 `02_houduan/`
-   - `worker-qianduan` → 写 `03_qianduan/`
-   - `worker-ceshi` → 写 `04_ceshi/`
-6. 最后再接入真实任务闭环
+## 推荐执行顺序
+1. 初始化目录与 token：`bash scripts/init.sh`
+2. 确认宿主机 oMLX 可访问：`curl http://127.0.0.1:8000/v1/models -H 'Authorization: Bearer 3317'`
+3. 构建镜像：`bash scripts/build.sh`
+4. 启动：`bash scripts/up.sh`
+5. 验收：`bash scripts/check.sh`
+
+## 手工验收建议
+- `docker compose ps`
+- `docker logs worker-chanpin`
+- `docker logs worker-houduan`
+- `docker logs worker-qianduan`
+- `docker logs worker-ceshi`
+
+## 下一步
+当前版本先解决“角色容器可独立启动 + 配置隔离 + 本地模型连通”。
+后续再接入：
+- 宿主机总控 → `worker-chanpin` 的派单
+- `worker-chanpin` → `worker-houduan/qianduan/ceshi` 的任务分发
+- 最小项目闭环脚本
 
 ## 必须遵守
 - 只有宿主机持有外部 channel token

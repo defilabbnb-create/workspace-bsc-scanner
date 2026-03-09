@@ -47,10 +47,10 @@
     "port": 18804,
     "auth": {
       "mode": "token",
-      "token": "QIANDUAN_TOKEN"
+      "token": "b12dec0d1e415790812eba8bdbb511f3a096841969bdecfd"
     },
     "remote": {
-      "token": "QIANDUAN_TOKEN"
+      "token": "b12dec0d1e415790812eba8bdbb511f3a096841969bdecfd"
     }
   },
   "commands": {
