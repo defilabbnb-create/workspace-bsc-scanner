@@ -1,0 +1,56 @@
+{
+  "source": "chanpin-practical-sprint-1",
+  "execution_mode": "parallel-by-deps",
+  "dispatch_order": ["houduan", "qianduan", "ceshi"],
+  "tasks": [
+    {
+      "task_id": "task-006",
+      "role": "houduan",
+      "objective": "把 FastAPI 后端从可联调骨架推进到稳定可用版，补齐 alerts 聚合、真实异常分类、稳定常驻启动与错误降级。",
+      "deps": [],
+      "input_artifacts": [
+        "02_houduan/system_probe.py",
+        "02_houduan/control_api.py",
+        "02_houduan/status_schema.md",
+        "04_ceshi/test-report.md"
+      ],
+      "output_artifacts": [
+        "02_houduan/system_probe.py",
+        "02_houduan/control_api.py",
+        "02_houduan/alerts_rules.md",
+        "02_houduan/task-006-report.md"
+      ]
+    },
+    {
+      "task_id": "task-007",
+      "role": "qianduan",
+      "objective": "把单文件前端推进到真实可演示版，补齐 alerts 卡片、异常高亮、空态/错误态、联调态提示与日志抽屉优化。",
+      "deps": [],
+      "input_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/components.md",
+        "02_houduan/status_schema.md",
+        "04_ceshi/test-report.md"
+      ],
+      "output_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/components.md",
+        "03_qianduan/task-007-report.md"
+      ]
+    },
+    {
+      "task_id": "task-008",
+      "role": "ceshi",
+      "objective": "对 FastAPI 与单文件前端做浏览器级联调验收，给出是否可进入 V1 演示版的结论。",
+      "deps": ["task-006", "task-007"],
+      "input_artifacts": [
+        "02_houduan/*",
+        "03_qianduan/*"
+      ],
+      "output_artifacts": [
+        "04_ceshi/test-report.md",
+        "07_shigu/task-008-ceshi-report.md"
+      ]
+    }
+  ]
+}
