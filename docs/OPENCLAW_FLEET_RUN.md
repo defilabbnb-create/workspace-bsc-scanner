@@ -113,6 +113,29 @@ python3 scripts/test_openclaw_fleet_web.py \
 - 本地与远端转发消息发送
 - 每台机器 Colima 基础设施状态接口
 
+## 真页面交互回归
+如果本机已有 Node.js + Playwright，可继续执行真页面点击/发送回归：
+```bash
+python3 scripts/test_openclaw_fleet_ui_clicks.py
+```
+
+可选参数：
+```bash
+python3 scripts/test_openclaw_fleet_ui_clicks.py \
+  --url http://127.0.0.1:8510 \
+  --machine "A1 Test Machine" \
+  --marker "ui-click-regression-marker"
+```
+
+当前交互回归覆盖：
+- 打开 Console 首页
+- 切换到聊天面板
+- 选择目标机器
+- 发送一条真实消息
+- 验证消息出现在页面中
+- 切换到基础设施页
+- 切换回状态总览页
+
 ## 正式反代 / 域名
 生成 nginx 反代配置：
 ```bash
