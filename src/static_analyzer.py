@@ -4,10 +4,25 @@ import logging
 import subprocess
 import tempfile
 import re
+import shutil
+import sys
 from pathlib import Path
 from .config import Config
 
 log = logging.getLogger(__name__)
+
+
+def _resolve_slither_cmd() -> list[str]:
+    """优先使用 venv 内 slither，可回退到 PATH，再回退到 python -m slither。"""
+    slither_path = shutil.which("slither")
+    if slither_path:
+        return [slither_path]
+
+    venv_slither = Path(sys.executable).with_name("slither")
+    if venv_slither.exists():
+        return [str(venv_slither)]
+
+    return [sys.executable, "-m", "slither"]
 
 # 高危函数签名模式
 DANGEROUS_PATTERNS = {
@@ -232,7 +247,7 @@ class StaticAnalyzer:
             sol_path.write_text(source)
             
             try:
-                cmd = ["slither", str(sol_path), "--json", "-"]
+                cmd = [*_resolve_slither_cmd(), str(sol_path), "--json", "-"]
                 if compiler:
                     ver = re.search(r"v?(\d+\.\d+\.\d+)", compiler)
                     if ver:

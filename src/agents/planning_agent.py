@@ -4,6 +4,8 @@
 import logging
 import shutil
 import subprocess
+import sys
+from pathlib import Path
 from typing import Dict, List, Any
 from dataclasses import dataclass
 
@@ -13,6 +15,19 @@ from ..dapp_classifier import DAppClassifier
 from ..networks import Network
 
 log = logging.getLogger(__name__)
+
+
+def _resolve_slither_cmd() -> tuple[list[str], str]:
+    """优先使用 venv 内 slither，可回退到 PATH，再回退到 python -m slither。"""
+    slither_path = shutil.which('slither')
+    if slither_path:
+        return [slither_path], slither_path
+
+    venv_slither = Path(sys.executable).with_name('slither')
+    if venv_slither.exists():
+        return [str(venv_slither)], str(venv_slither)
+
+    return [sys.executable, '-m', 'slither'], f"{sys.executable} -m slither"
 
 
 @dataclass
@@ -158,19 +173,16 @@ class PlanningAgent(AnalysisAgent):
         if self._slither_probe_cache is not None:
             return self._slither_probe_cache
 
-        slither_path = shutil.which('slither')
+        slither_cmd, slither_path = _resolve_slither_cmd()
         probe: Dict[str, Any] = {
             'available': False,
             'path': slither_path or '',
             'version': '',
         }
-        if not slither_path:
-            self._slither_probe_cache = probe
-            return probe
 
         try:
             result = subprocess.run(
-                [slither_path, '--version'],
+                [*slither_cmd, '--version'],
                 capture_output=True,
                 text=True,
                 timeout=5,
