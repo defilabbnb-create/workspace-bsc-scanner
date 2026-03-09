@@ -11,7 +11,7 @@
     {
       "task_id": "task-002",
       "role": "sheji",
-      "objective": "产出 Colima Control Center 的信息架构、页面布局与高颜值暗黑控制台设计方案，直接服务 5 个核心修复目标",
+      "objective": "产出 Colima Control Center 的信息架构、页面布局与高颜值暗黑控制台设计方案，直接服务 5 个核心修复目标，并统一到 FastAPI + 单文件 HTML + Vue 3 + Tailwind CSS + ECharts 技术方案",
       "deps": [],
       "input_artifacts": [
         "00_xuqiu/colima-control-center-prd.md"
@@ -26,7 +26,7 @@
     {
       "task_id": "task-003",
       "role": "houduan",
-      "objective": "实现 Colima / Docker / omxl / acceptance 的采集与控制 API，直接修复命令分散、手工检查与低门槛操作缺失问题",
+      "objective": "实现基于 FastAPI 的 Colima / Docker / omxl / acceptance 采集与控制 API，直接修复命令分散、手工检查、统一状态出口不足与低门槛操作缺失问题",
       "deps": [
         "task-002"
       ],
@@ -38,13 +38,14 @@
         "02_houduan/system_probe.py",
         "02_houduan/control_api.py",
         "02_houduan/status_schema.md",
-        "02_houduan/task-003-report.md"
+        "02_houduan/task-003-report.md",
+        "02_houduan/task-003-kickoff.md"
       ]
     },
     {
       "task_id": "task-004",
       "role": "qianduan",
-      "objective": "实现 Colima Control Center 的暗黑控制台前端页面与交互，直接修复缺少统一总览、可视操作不足与页面不够像控制台的问题",
+      "objective": "实现基于单文件 HTML + Vue 3 + Tailwind CSS + ECharts 的暗黑控制台前端，直接修复缺少统一总览、可视操作不足、状态不够聚合与页面不够像控制台的问题",
       "deps": [
         "task-002"
       ],
@@ -55,9 +56,10 @@
         "02_houduan/status_schema.md"
       ],
       "output_artifacts": [
-        "03_qianduan/dashboard_app.py",
+        "03_qianduan/index.html",
         "03_qianduan/components.md",
-        "03_qianduan/task-004-report.md"
+        "03_qianduan/task-004-report.md",
+        "03_qianduan/task-004-kickoff.md"
       ]
     },
     {
@@ -71,7 +73,7 @@
       "input_artifacts": [
         "00_xuqiu/colima-control-center-prd.md",
         "02_houduan/control_api.py",
-        "03_qianduan/dashboard_app.py"
+        "03_qianduan/index.html"
       ],
       "output_artifacts": [
         "04_ceshi/test-plan.md",
