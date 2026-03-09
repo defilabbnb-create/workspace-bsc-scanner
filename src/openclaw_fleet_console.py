@@ -1,4 +1,4 @@
-"""纯 OpenClaw Fleet Console 第二阶段页面。
+"""纯 OpenClaw Fleet Console 第三阶段页面。
 
 运行方式：
     streamlit run src/openclaw_fleet_console.py --server.port 8510
@@ -180,7 +180,7 @@ def render_machines_page() -> None:
 
 
 def render_chat_page() -> None:
-    hero("Chat", "多机聊天控制面第二阶段：支持选择机器，并预留远端转发入口。")
+    hero("Chat", "多机聊天控制面第三阶段：支持机器切换、远端最佳努力转发与占位回退。")
     machines = get_machine_options()
     if not machines:
         st.error("无法加载机器列表")
@@ -197,7 +197,7 @@ def render_chat_page() -> None:
 
     left, middle, right = st.columns([1.1, 1.1, 2.3])
     with left:
-        panel("Machines / Agents", "当前支持本机闭环 + 远端占位路由。")
+        panel("Machines / Agents", "本机真实闭环，远端最佳努力拉取。")
         st.markdown(
             f"<span class='pill'>{selected_machine.get('machine_name')}</span>"
             f"<span class='pill'>{selected_machine.get('role')}</span>"
@@ -217,7 +217,7 @@ def render_chat_page() -> None:
     selected_session = session_items[0]["session_key"] if session_items else f"fleet:{machine_id}:main"
 
     with middle:
-        panel("Sessions", "本机展示真实 session，远端展示占位 session。")
+        panel("Sessions", "本机展示真实 session；远端优先拉真实，失败回退 placeholder。")
         if sessions.get("error"):
             st.error(sessions["error"])
         else:
@@ -228,7 +228,7 @@ def render_chat_page() -> None:
                 )
 
     with right:
-        panel("Conversation", "本机为真实本地闭环；远端当前为 placeholder，下一阶段接真实转发。")
+        panel("Conversation", "本机真实写入；远端优先真实转发，失败自动降级。")
         messages = safe_get(f"/api/fleet/sessions/{selected_session}/messages")
         if messages.get("error"):
             st.error(messages["error"])
@@ -249,12 +249,41 @@ def render_chat_page() -> None:
                 st.rerun()
 
 
+def render_infra_page() -> None:
+    hero("Infra / Colima", "可视化查看 Colima / Docker / OpenClaw 相关容器运行状态。")
+    data = safe_get("/api/fleet/infra/colima")
+    if data.get("error"):
+        st.error(data["error"])
+        return
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Colima Running", "Yes" if data.get("colima", {}).get("running") else "No")
+    col2.metric("Docker Available", "Yes" if data.get("docker", {}).get("available") else "No")
+    col3.metric("OpenClaw Containers", len(data.get("openclaw_containers", [])))
+
+    st.markdown("### Colima")
+    st.json(data.get("colima", {}))
+
+    st.markdown("### Docker")
+    st.json(data.get("docker", {}))
+
+    containers = data.get("containers", [])
+    if containers:
+        st.markdown("### Containers")
+        st.dataframe(pd.DataFrame(containers), use_container_width=True, hide_index=True)
+
+    oc_containers = data.get("openclaw_containers", [])
+    if oc_containers:
+        st.markdown("### OpenClaw Containers")
+        st.dataframe(pd.DataFrame(oc_containers), use_container_width=True, hide_index=True)
+
+
 inject_styles()
 
 with st.sidebar:
     st.title("🛰️ OpenClaw Fleet")
-    st.caption("纯 OpenClaw 多机控制台第二阶段")
-    page = st.radio("导航", ["Status", "Chat", "Machines"], label_visibility="collapsed")
+    st.caption("纯 OpenClaw 多机控制台第三阶段")
+    page = st.radio("导航", ["Status", "Chat", "Machines", "Infra"], label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"API: {API_BASE}")
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -263,5 +292,7 @@ if page == "Status":
     render_status_page()
 elif page == "Chat":
     render_chat_page()
-else:
+elif page == "Machines":
     render_machines_page()
+else:
+    render_infra_page()

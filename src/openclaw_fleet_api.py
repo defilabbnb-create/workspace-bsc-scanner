@@ -1,9 +1,10 @@
-"""纯 OpenClaw Fleet API（第二阶段）。
+"""纯 OpenClaw Fleet API（第三阶段）。
 
 增强点：
 - 支持从配置文件加载多机器定义
-- 支持聚合本机 + 静态远端机器条目
-- 聊天链路优先走本机持久化，保留真实转发扩展位
+- 支持本机真实状态聚合 + 远端 API 最佳努力轮询
+- 支持本机聊天闭环与远端占位转发模式
+- 提供本机 Colima / Docker 可视化状态接口
 
 运行方式：
     python -m src.openclaw_fleet_api
@@ -19,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import requests
 from flask import Flask, jsonify, request
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -104,18 +106,16 @@ class LocalFleetRepository:
         except Exception:
             return []
 
-    def _run_openclaw_status(self) -> str:
+    def _run_cmd(self, command: list[str], timeout: int = 10) -> tuple[int, str, str]:
         try:
-            result = subprocess.run(
-                ["openclaw", "status"],
-                capture_output=True,
-                text=True,
-                timeout=12,
-                check=False,
-            )
-            return (result.stdout or "") + ("\n" + result.stderr if result.stderr else "")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+            return result.returncode, result.stdout or "", result.stderr or ""
         except Exception as exc:
-            return f"openclaw status failed: {exc}"
+            return 1, "", str(exc)
+
+    def _run_openclaw_status(self) -> str:
+        _, stdout, stderr = self._run_cmd(["openclaw", "status"], timeout=12)
+        return stdout + ("\n" + stderr if stderr else "")
 
     def _detect_flag(self, text: str, needles: list[str]) -> bool:
         hay = text.lower()
@@ -138,18 +138,12 @@ class LocalFleetRepository:
         return critical, warn, info
 
     def _node_version(self) -> str:
-        try:
-            result = subprocess.run(["node", "-v"], capture_output=True, text=True, timeout=5)
-            return (result.stdout or "").strip() or "unknown"
-        except Exception:
-            return "unknown"
+        _, stdout, _ = self._run_cmd(["node", "-v"], timeout=5)
+        return stdout.strip() or "unknown"
 
     def _docker_ok(self) -> bool:
-        try:
-            result = subprocess.run(["docker", "version"], capture_output=True, text=True, timeout=8)
-            return result.returncode == 0
-        except Exception:
-            return False
+        code, _, _ = self._run_cmd(["docker", "version"], timeout=8)
+        return code == 0
 
     def _extract_version_hint(self, status_text: str) -> str:
         for line in status_text.splitlines():
@@ -229,6 +223,30 @@ class LocalFleetRepository:
             },
         )
 
+    def _fetch_remote_machine(self, config: dict[str, Any]) -> dict[str, Any] | None:
+        api_base = (config.get("api_base") or "").rstrip("/")
+        machine_id = config.get("machine_id", "unknown")
+        if not api_base:
+            return None
+        try:
+            machine_resp = requests.get(f"{api_base}/api/fleet/machines/{machine_id}", timeout=3)
+            if machine_resp.status_code == 200:
+                data = machine_resp.json()
+                data.setdefault("machine_id", machine_id)
+                data.setdefault("machine_name", config.get("machine_name", machine_id))
+                data.setdefault("role", config.get("role", "test"))
+                data.setdefault("owner", config.get("owner", "unknown"))
+                data.setdefault("tags", config.get("tags", []))
+                data.setdefault("gateway", {})
+                data.setdefault("provider", {})
+                data["gateway"].setdefault("url", config.get("gateway_url", ""))
+                data["gateway"].setdefault("dashboard_url", config.get("dashboard_url", ""))
+                data["provider"].setdefault("base_url", api_base)
+                return data
+        except Exception:
+            return None
+        return None
+
     def _build_remote_stub(self, config: dict[str, Any]) -> dict[str, Any]:
         now = self._now()
         return asdict(
@@ -279,7 +297,7 @@ class LocalFleetRepository:
                     "last_audit_time": now,
                 },
                 error={
-                    "last_error": "remote polling not enabled yet",
+                    "last_error": "remote polling not reachable",
                     "layer": "provider",
                     "time": now,
                 },
@@ -291,7 +309,8 @@ class LocalFleetRepository:
         for config in self._load_machine_configs():
             if config.get("machine_id") == DEFAULT_MACHINE_ID:
                 continue
-            machines.append(self._build_remote_stub(config))
+            remote_machine = self._fetch_remote_machine(config)
+            machines.append(remote_machine or self._build_remote_stub(config))
 
         online = sum(1 for machine in machines if machine["online_status"] == "online")
         degraded = sum(1 for machine in machines if machine["online_status"] in {"degraded", "unknown"})
@@ -324,9 +343,18 @@ class LocalFleetRepository:
                     }
                 ],
             }
+
         machine = self.get_machine(machine_id)
         if not machine:
             return None
+        api_base = (machine.get("provider", {}).get("base_url") or "").rstrip("/")
+        if api_base.startswith("http"):
+            try:
+                response = requests.get(f"{api_base}/api/fleet/machines/{machine_id}/agents", timeout=3)
+                if response.status_code == 200:
+                    return response.json()
+            except Exception:
+                pass
         return {
             "machine_id": machine_id,
             "agents": [
@@ -360,9 +388,21 @@ class LocalFleetRepository:
                     if item.get("machine_id") == machine_id and item.get("agent_name") == agent_name
                 ],
             }
+
         machine = self.get_machine(machine_id)
         if not machine:
             return None
+        api_base = (machine.get("provider", {}).get("base_url") or "").rstrip("/")
+        if api_base.startswith("http"):
+            try:
+                response = requests.get(
+                    f"{api_base}/api/fleet/machines/{machine_id}/agents/{agent_name}/sessions",
+                    timeout=3,
+                )
+                if response.status_code == 200:
+                    return response.json()
+            except Exception:
+                pass
         now = self._now()
         return {
             "machine_id": machine_id,
@@ -384,13 +424,24 @@ class LocalFleetRepository:
             if session.get("session_key") == session_key:
                 return {"session_key": session_key, "messages": session.get("messages", [])}
 
-        if session_key.startswith("fleet:"):
+        parts = session_key.split(":")
+        if len(parts) >= 3:
+            machine_id = parts[1]
+            machine = self.get_machine(machine_id)
+            api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
+            if api_base.startswith("http"):
+                try:
+                    response = requests.get(f"{api_base}/api/fleet/sessions/{session_key}/messages", timeout=3)
+                    if response.status_code == 200:
+                        return response.json()
+                except Exception:
+                    pass
             return {
                 "session_key": session_key,
                 "messages": [
                     {
                         "role": "system",
-                        "content": "Remote machine session placeholder. Real forwarding will be connected in the next phase.",
+                        "content": "Remote machine session placeholder. Real forwarding target is not reachable yet.",
                         "time": self._now(),
                     }
                 ],
@@ -416,9 +467,59 @@ class LocalFleetRepository:
                 self._write_state(state)
                 return {"status": "accepted", "session_key": session_key, "mode": "local"}
 
-        if session_key.startswith("fleet:"):
+        parts = session_key.split(":")
+        if len(parts) >= 3:
+            machine_id = parts[1]
+            machine = self.get_machine(machine_id)
+            api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
+            if api_base.startswith("http"):
+                try:
+                    response = requests.post(
+                        f"{api_base}/api/fleet/sessions/{session_key}/messages",
+                        json={"message": content},
+                        timeout=5,
+                    )
+                    if response.status_code == 200:
+                        payload = response.json()
+                        payload.setdefault("mode", "remote-forward")
+                        return payload
+                except Exception:
+                    pass
             return {"status": "accepted", "session_key": session_key, "mode": "remote-placeholder"}
         return None
+
+    def get_colima_status(self) -> dict[str, Any]:
+        now = self._now()
+        code, stdout, stderr = self._run_cmd(["colima", "status"], timeout=8)
+        running = code == 0 and "running" in stdout.lower()
+        docker_ok = self._docker_ok()
+        docker_ps_code, docker_ps_stdout, docker_ps_stderr = self._run_cmd(
+            ["docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}"], timeout=8
+        )
+        containers = []
+        if docker_ps_code == 0:
+            for line in docker_ps_stdout.splitlines():
+                if not line.strip():
+                    continue
+                name, image, status = (line.split("|", 2) + ["", "", ""])[:3]
+                containers.append({"name": name, "image": image, "status": status})
+
+        docker_info_code, docker_info_stdout, docker_info_stderr = self._run_cmd(["docker", "info"], timeout=8)
+        return {
+            "generated_at": now,
+            "colima": {
+                "installed": code == 0 or "colima" not in stderr.lower(),
+                "running": running,
+                "raw_status": stdout.strip() or stderr.strip(),
+            },
+            "docker": {
+                "available": docker_ok,
+                "info_ok": docker_info_code == 0,
+                "raw_info": docker_info_stdout[:2000] if docker_info_code == 0 else docker_info_stderr[:2000],
+            },
+            "containers": containers,
+            "openclaw_containers": [c for c in containers if "openclaw" in c["name"].lower() or "openclaw" in c["image"].lower()],
+        }
 
 
 repo = LocalFleetRepository()
@@ -477,6 +578,11 @@ def fleet_send_message(session_key: str):
     if not result:
         return jsonify({"error": True, "code": "SESSION_NOT_FOUND", "message": session_key}), 404
     return jsonify(result)
+
+
+@app.route("/api/fleet/infra/colima", methods=["GET"])
+def fleet_colima_status():
+    return jsonify(repo.get_colima_status())
 
 
 def run(host: str = "127.0.0.1", port: int = 8765, debug: bool = False) -> None:
