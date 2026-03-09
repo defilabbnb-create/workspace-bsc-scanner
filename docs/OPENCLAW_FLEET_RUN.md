@@ -31,6 +31,17 @@
 3. `streamlit`
 
 ## API 启动
+### Host / local-main
+```bash
+bash scripts/run_openclaw_fleet_api_local.sh
+```
+
+### A1 Test Machine API
+```bash
+bash scripts/run_openclaw_fleet_api_a1.sh
+```
+
+### Generic
 ```bash
 bash scripts/run_openclaw_fleet_api.sh
 ```
@@ -40,6 +51,15 @@ bash scripts/run_openclaw_fleet_api.sh
 - `OPENCLAW_FLEET_PORT`，默认 `8765`
 - `OPENCLAW_FLEET_PYTHON`，可显式指定 Python 解释器
 - `OPENCLAW_FLEET_SERVER`，默认 `auto`
+- `OPENCLAW_FLEET_MACHINE_ID`
+- `OPENCLAW_FLEET_MACHINE_NAME`
+- `OPENCLAW_FLEET_MACHINE_ROLE`
+- `OPENCLAW_FLEET_MACHINE_OWNER`
+- `OPENCLAW_FLEET_MACHINE_TAGS`
+- `OPENCLAW_FLEET_GATEWAY_URL`
+- `OPENCLAW_FLEET_DASHBOARD_URL`
+- `OPENCLAW_FLEET_PROVIDER_BASE_URL`
+- `OPENCLAW_FLEET_PROVIDER_MODEL`
 
 也可直接运行：
 ```bash
@@ -57,11 +77,6 @@ bash scripts/run_openclaw_fleet_console.sh
 - `OPENCLAW_FLEET_STREAMLIT_BIN`，可显式指定 streamlit 可执行文件
 - `OPENCLAW_FLEET_REFRESH`，默认 `20`
 
-也可直接运行：
-```bash
-OPENCLAW_FLEET_API=http://127.0.0.1:8765 streamlit run src/openclaw_fleet_console.py --server.port 8510
-```
-
 ## 健康检查
 当前环境下，命令行 HTTP 请求如果继承系统代理，可能会导致本机 loopback 请求异常。
 
@@ -75,12 +90,34 @@ bash scripts/check_openclaw_fleet_api.sh
 bash scripts/check_openclaw_fleet_api.sh http://127.0.0.1:8765/api/fleet/machines
 ```
 
+## 正式反代 / 域名
+生成 nginx 反代配置：
+```bash
+bash scripts/render_openclaw_fleet_nginx.sh
+```
+
+可选环境变量：
+- `OPENCLAW_FLEET_DOMAIN`
+- `OPENCLAW_FLEET_NGINX_FILE`
+- `OPENCLAW_FLEET_HOST`
+- `OPENCLAW_FLEET_PORT`
+- `OPENCLAW_FLEET_STREAMLIT_PORT`
+
+远端 bootstrap 也会同时生成 nginx 示例：
+```bash
+bash scripts/bootstrap_openclaw_fleet_remote.sh
+```
+
 ## 当前能力
 - 多机器 Status / Chat / Machines / Infra 页面
 - 本机真实状态聚合
-- 远端 best-effort 状态 / infra / 消息转发
+- 远端 API no-proxy 轮询
+- a1-test 已可被 host 真实状态拉取
 - Colima 可视化与基本动作
 - Alerting 汇总
+- 正式反代配置模板
 
-## 闭环要求
-若要实现远端真实消息转发成功态，目标机器也必须部署并运行 Fleet API。
+## 当前剩余限制
+- remote session message forwarding 还在收尾
+- 当前 host -> a1-test 的状态/agent/session 拉取已打通
+- 聊天 POST 已接近闭环，但仍需最终验证 `mode=remote-forward`

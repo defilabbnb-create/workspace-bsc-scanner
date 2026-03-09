@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import socket
 import subprocess
@@ -31,14 +32,36 @@ except Exception:  # pragma: no cover
     WSGIMiddleware = None
 
 APP_ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = APP_ROOT / "data"
-CONFIG_DIR = APP_ROOT / "config"
-STATE_FILE = DATA_DIR / "openclaw_fleet_state.json"
-MACHINES_FILE = CONFIG_DIR / "openclaw_fleet_machines.json"
+DATA_DIR = Path(os.getenv("OPENCLAW_FLEET_DATA_DIR", APP_ROOT / "data"))
+CONFIG_DIR = Path(os.getenv("OPENCLAW_FLEET_CONFIG_DIR", APP_ROOT / "config"))
+STATE_FILE = Path(os.getenv("OPENCLAW_FLEET_STATE_FILE", DATA_DIR / "openclaw_fleet_state.json"))
+MACHINES_FILE = Path(os.getenv("OPENCLAW_FLEET_MACHINES_FILE", CONFIG_DIR / "openclaw_fleet_machines.json"))
 MACHINES_EXAMPLE_FILE = CONFIG_DIR / "openclaw_fleet_machines.example.json"
 DEFAULT_AGENT = "main"
-DEFAULT_MACHINE_ID = "local-main"
-DEFAULT_MACHINE_NAME = socket.gethostname()
+LOCAL_MACHINE_ID = os.getenv("OPENCLAW_FLEET_MACHINE_ID", "local-main")
+LOCAL_MACHINE_NAME = os.getenv("OPENCLAW_FLEET_MACHINE_NAME", socket.gethostname())
+LOCAL_MACHINE_ROLE = os.getenv("OPENCLAW_FLEET_MACHINE_ROLE", "host")
+LOCAL_MACHINE_OWNER = os.getenv("OPENCLAW_FLEET_MACHINE_OWNER", "local")
+LOCAL_MACHINE_TAGS = [tag.strip() for tag in os.getenv("OPENCLAW_FLEET_MACHINE_TAGS", "openclaw,local").split(",") if tag.strip()]
+LOCAL_GATEWAY_URL = os.getenv("OPENCLAW_FLEET_GATEWAY_URL", "ws://127.0.0.1:18789")
+LOCAL_DASHBOARD_URL = os.getenv("OPENCLAW_FLEET_DASHBOARD_URL", "http://127.0.0.1:18789/")
+LOCAL_PROVIDER_BASE_URL = os.getenv("OPENCLAW_FLEET_PROVIDER_BASE_URL", "local-gateway")
+LOCAL_PROVIDER_MODEL = os.getenv("OPENCLAW_FLEET_PROVIDER_MODEL", "default")
+LOCAL_CONTEXT_WINDOW = int(os.getenv("OPENCLAW_FLEET_CONTEXT_WINDOW", "200000"))
+LOCAL_MAX_TOKENS = int(os.getenv("OPENCLAW_FLEET_MAX_TOKENS", "4096"))
+LOCAL_SANDBOX_ENABLED = os.getenv("OPENCLAW_FLEET_SANDBOX_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
+def http_get(url: str, timeout: int = 3):
+    session = requests.Session()
+    session.trust_env = False
+    session.proxies = {"http": "", "https": ""}
+    return session.get(url, timeout=timeout)
+
+
+def http_post(url: str, json_payload: dict[str, Any] | None = None, timeout: int = 5):
+    session = requests.Session()
+    session.trust_env = False
+    session.proxies = {"http": "", "https": ""}
+    return session.post(url, json=json_payload or {}, timeout=timeout)
 
 
 @dataclass
@@ -76,8 +99,8 @@ class LocalFleetRepository:
         now = self._now()
         return [
             {
-                "session_key": "fleet:local:main",
-                "machine_id": DEFAULT_MACHINE_ID,
+                "session_key": f"fleet:{LOCAL_MACHINE_ID}:{DEFAULT_AGENT}",
+                "machine_id": LOCAL_MACHINE_ID,
                 "agent_name": DEFAULT_AGENT,
                 "channel": "direct",
                 "last_message_time": now,
@@ -178,19 +201,19 @@ class LocalFleetRepository:
             error_layer = "security"
 
         return FleetMachine(
-            machine_id=DEFAULT_MACHINE_ID,
-            machine_name=DEFAULT_MACHINE_NAME,
-            role="host",
-            owner="local",
-            tags=["openclaw", "local"],
+            machine_id=LOCAL_MACHINE_ID,
+            machine_name=LOCAL_MACHINE_NAME,
+            role=LOCAL_MACHINE_ROLE,
+            owner=LOCAL_MACHINE_OWNER,
+            tags=LOCAL_MACHINE_TAGS,
             online_status="online" if gateway_ok else "degraded",
             last_heartbeat=now,
             last_seen=now,
             gateway={
                 "status": "running" if gateway_ok else "unreachable",
                 "reachable": gateway_ok,
-                "url": "ws://127.0.0.1:18789",
-                "dashboard_url": "http://127.0.0.1:18789/",
+                "url": LOCAL_GATEWAY_URL,
+                "dashboard_url": LOCAL_DASHBOARD_URL,
             },
             node={"status": "running" if node_running else "unknown"},
             runtime={
@@ -201,13 +224,13 @@ class LocalFleetRepository:
             },
             provider={
                 "status": "ok" if gateway_ok else "unknown",
-                "base_url": "local-gateway",
-                "model": "default",
-                "context_window": 200000,
-                "max_tokens": 4096,
+                "base_url": LOCAL_PROVIDER_BASE_URL,
+                "model": LOCAL_PROVIDER_MODEL,
+                "context_window": LOCAL_CONTEXT_WINDOW,
+                "max_tokens": LOCAL_MAX_TOKENS,
             },
             sandbox={
-                "enabled": True,
+                "enabled": LOCAL_SANDBOX_ENABLED,
                 "status": "ok" if self._docker_ok() else "docker_missing",
                 "workspace_access": "rw",
                 "docker_status": "ok" if self._docker_ok() else "missing",
@@ -236,7 +259,7 @@ class LocalFleetRepository:
         if not api_base:
             return None
         try:
-            machine_resp = requests.get(f"{api_base}/api/fleet/machines/{machine_id}", timeout=3)
+            machine_resp = http_get(f"{api_base}/api/fleet/machines/{machine_id}", timeout=3)
             if machine_resp.status_code == 200:
                 data = machine_resp.json()
                 data.setdefault("machine_id", machine_id)
@@ -250,7 +273,8 @@ class LocalFleetRepository:
                 data["gateway"].setdefault("dashboard_url", config.get("dashboard_url", ""))
                 data["provider"].setdefault("base_url", api_base)
                 return data
-        except Exception:
+        except Exception as exc:
+            print(f"[fleet-api] remote machine fetch failed machine={machine_id} api={api_base} err={exc}")
             return None
         return None
 
@@ -314,7 +338,7 @@ class LocalFleetRepository:
     def list_machines(self) -> dict[str, Any]:
         machines = [asdict(self._build_local_machine())]
         for config in self._load_machine_configs():
-            if config.get("machine_id") == DEFAULT_MACHINE_ID:
+            if config.get("machine_id") == LOCAL_MACHINE_ID:
                 continue
             remote_machine = self._fetch_remote_machine(config)
             machines.append(remote_machine or self._build_remote_stub(config))
@@ -369,20 +393,22 @@ class LocalFleetRepository:
         }
 
     def get_machine(self, machine_id: str) -> dict[str, Any] | None:
+        if machine_id == LOCAL_MACHINE_ID:
+            return asdict(self._build_local_machine())
         for machine in self.list_machines().get("machines", []):
             if machine.get("machine_id") == machine_id:
                 return machine
         return None
 
     def get_agents(self, machine_id: str) -> dict[str, Any] | None:
-        if machine_id == DEFAULT_MACHINE_ID:
+        if machine_id == LOCAL_MACHINE_ID:
             return {
                 "machine_id": machine_id,
                 "agents": [
                     {
                         "agent_name": DEFAULT_AGENT,
-                        "model": "default",
-                        "sandbox_enabled": True,
+                        "model": LOCAL_PROVIDER_MODEL,
+                        "sandbox_enabled": LOCAL_SANDBOX_ENABLED,
                         "last_heartbeat": self._now(),
                     }
                 ],
@@ -394,7 +420,7 @@ class LocalFleetRepository:
         api_base = (machine.get("provider", {}).get("base_url") or "").rstrip("/")
         if api_base.startswith("http"):
             try:
-                response = requests.get(f"{api_base}/api/fleet/machines/{machine_id}/agents", timeout=3)
+                response = http_get(f"{api_base}/api/fleet/machines/{machine_id}/agents", timeout=3)
                 if response.status_code == 200:
                     return response.json()
             except Exception:
@@ -414,7 +440,7 @@ class LocalFleetRepository:
     def list_sessions(self, machine_id: str, agent_name: str) -> dict[str, Any] | None:
         if agent_name != DEFAULT_AGENT:
             return None
-        if machine_id == DEFAULT_MACHINE_ID:
+        if machine_id == LOCAL_MACHINE_ID:
             state = self._read_state()
             sessions = state.get("sessions", [])
             return {
@@ -439,7 +465,7 @@ class LocalFleetRepository:
         api_base = (machine.get("provider", {}).get("base_url") or "").rstrip("/")
         if api_base.startswith("http"):
             try:
-                response = requests.get(
+                response = http_get(
                     f"{api_base}/api/fleet/machines/{machine_id}/agents/{agent_name}/sessions",
                     timeout=3,
                 )
@@ -471,11 +497,33 @@ class LocalFleetRepository:
         parts = session_key.split(":")
         if len(parts) >= 3:
             machine_id = parts[1]
+            if machine_id == LOCAL_MACHINE_ID:
+                state = self._read_state()
+                state.setdefault("sessions", []).append(
+                    {
+                        "session_key": session_key,
+                        "machine_id": machine_id,
+                        "agent_name": DEFAULT_AGENT,
+                        "channel": "direct",
+                        "last_message_time": self._now(),
+                        "message_preview": "Fleet Console ready",
+                        "status": "idle",
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "OpenClaw Fleet local session initialized.",
+                                "time": self._now(),
+                            }
+                        ],
+                    }
+                )
+                self._write_state(state)
+                return self.get_messages(session_key)
             machine = self.get_machine(machine_id)
             api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
             if api_base.startswith("http"):
                 try:
-                    response = requests.get(f"{api_base}/api/fleet/sessions/{session_key}/messages", timeout=3)
+                    response = http_get(f"{api_base}/api/fleet/sessions/{session_key}/messages", timeout=3)
                     if response.status_code == 200:
                         return response.json()
                 except Exception:
@@ -514,13 +562,31 @@ class LocalFleetRepository:
         parts = session_key.split(":")
         if len(parts) >= 3:
             machine_id = parts[1]
+            if machine_id == LOCAL_MACHINE_ID:
+                state.setdefault("sessions", []).append(
+                    {
+                        "session_key": session_key,
+                        "machine_id": machine_id,
+                        "agent_name": DEFAULT_AGENT,
+                        "channel": "direct",
+                        "last_message_time": now,
+                        "message_preview": content[:80],
+                        "status": "active",
+                        "messages": [
+                            {"role": "user", "content": content, "time": now},
+                            {"role": "assistant", "content": f"[local-fleet-echo] 已接收消息：{content}", "time": now},
+                        ],
+                    }
+                )
+                self._write_state(state)
+                return {"status": "accepted", "session_key": session_key, "mode": "local"}
             machine = self.get_machine(machine_id)
             api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
             if api_base.startswith("http"):
                 try:
-                    response = requests.post(
+                    response = http_post(
                         f"{api_base}/api/fleet/sessions/{session_key}/messages",
-                        json={"message": content},
+                        json_payload={"message": content},
                         timeout=5,
                     )
                     if response.status_code == 200:
@@ -586,7 +652,7 @@ class LocalFleetRepository:
         }
 
     def get_machine_infra(self, machine_id: str) -> dict[str, Any] | None:
-        if machine_id == DEFAULT_MACHINE_ID:
+        if machine_id == LOCAL_MACHINE_ID:
             payload = self.get_colima_status()
             payload["machine_id"] = machine_id
             payload["mode"] = "local"
@@ -598,7 +664,7 @@ class LocalFleetRepository:
         api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
         if api_base.startswith("http"):
             try:
-                response = requests.get(f"{api_base}/api/fleet/infra/colima", timeout=4)
+                response = http_get(f"{api_base}/api/fleet/infra/colima", timeout=4)
                 if response.status_code == 200:
                     payload = response.json()
                     payload["machine_id"] = machine_id
@@ -626,7 +692,7 @@ class LocalFleetRepository:
         }
 
     def machine_colima_action(self, machine_id: str, action: str) -> dict[str, Any] | None:
-        if machine_id == DEFAULT_MACHINE_ID:
+        if machine_id == LOCAL_MACHINE_ID:
             payload = self.colima_action(action)
             payload["machine_id"] = machine_id
             payload.setdefault("mode", "local")
@@ -638,7 +704,7 @@ class LocalFleetRepository:
         api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
         if api_base.startswith("http"):
             try:
-                response = requests.post(f"{api_base}/api/fleet/infra/colima/{action}", json={}, timeout=120)
+                response = http_post(f"{api_base}/api/fleet/infra/colima/{action}", json_payload={}, timeout=120)
                 if response.status_code == 200:
                     payload = response.json()
                     payload["machine_id"] = machine_id

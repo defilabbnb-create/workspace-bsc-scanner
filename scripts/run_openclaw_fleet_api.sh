@@ -33,5 +33,5 @@ PYTHON_BIN="$(pick_python)" || {
   exit 1
 }
 
-echo "[fleet-api] using python: $PYTHON_BIN server=$SERVER"
+echo "[fleet-api] using python: $PYTHON_BIN server=$SERVER machine=${OPENCLAW_FLEET_MACHINE_ID:-local-main} port=$PORT"
 exec "$PYTHON_BIN" -m src.openclaw_fleet_api --host "$HOST" --port "$PORT" --server "$SERVER"
