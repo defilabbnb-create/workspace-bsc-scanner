@@ -27,10 +27,7 @@ CHANPIN_PROMPT=$(cat <<'EOF'
 要求：
 1. 写入 /workspace/projects/demo-project/01_sheji/login-flow.md
 2. 写入 /workspace/projects/demo-project/06_jueding/task-001-plan.md
-3. 更新 /workspace/projects/demo-project/tasks/task-001.json ：
-   - status 改为 in_progress
-   - next_step 改为 handoff_houduan_qianduan
-   - updated_at 改为当前执行时间字符串
+3. 不要修改 tasks/task-001.json
 4. 最终只回复一句：CHANPIN-DONE
 EOF
 )
@@ -95,18 +92,37 @@ EOF
 )
 
 run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json
+
+PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
+import json, os, pathlib
+p = pathlib.Path(os.environ['PROJECT_ROOT']) / 'tasks' / 'task-001.json'
+data = json.loads(p.read_text())
+data['status'] = 'in_progress'
+data['next_step'] = 'handoff_houduan_qianduan'
+data['updated_at'] = '2026-03-10T02:55:00+08:00'
+p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+PY
+
 run_role worker-houduan "$HOUDUAN_PROMPT" houduan.json
 run_role worker-qianduan "$QIANDUAN_PROMPT" qianduan.json
 run_role worker-ceshi "$CESHI_PROMPT" ceshi.json
 
 PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
 import json, os, pathlib
-p = pathlib.Path(os.environ['PROJECT_ROOT']) / 'STATUS.json'
+project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
+p = project_root / 'STATUS.json'
 data = json.loads(p.read_text())
 data['status'] = 'ready_for_review'
 data['current_stage'] = 'qa_completed'
-data['updated_at'] = '2026-03-10T02:40:00+08:00'
+data['updated_at'] = '2026-03-10T02:56:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+
+t = project_root / 'tasks' / 'task-001.json'
+task = json.loads(t.read_text())
+task['status'] = 'done'
+task['next_step'] = 'ready_for_review'
+task['updated_at'] = '2026-03-10T02:56:00+08:00'
+t.write_text(json.dumps(task, ensure_ascii=False, indent=2) + '\n')
 PY
 
 echo "[demo-flow] done"

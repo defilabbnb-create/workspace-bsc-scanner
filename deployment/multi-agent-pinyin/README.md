@@ -46,6 +46,13 @@
 全部跑通，不被 sandbox API 兼容问题阻塞。
 后续如果需要，再单独升级容器内 docker client 或切换另一种沙箱策略。
 
+## demo 状态更新策略
+当前 demo 闭环里，`task-001.json` 的状态更新由**宿主机脚本**统一回填，不再要求 `worker-chanpin` 直接修改该 JSON。
+这样可以避免 PM 角色在结构化状态文件写回上出现偶发失败，同时保持：
+- `chanpin` 负责计划与拆解
+- 宿主机总控负责状态推进
+- 其他 worker 只关注各自产物
+
 ## 推荐执行顺序
 1. 初始化目录与 token：`bash scripts/init.sh`
 2. 确认宿主机 oMLX 可访问：`curl http://127.0.0.1:8000/v1/models -H 'Authorization: Bearer 3317'`
