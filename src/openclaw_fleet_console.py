@@ -1,4 +1,4 @@
-"""纯 OpenClaw Fleet Console 最小页面骨架。
+"""纯 OpenClaw Fleet Console 第二阶段页面。
 
 运行方式：
     streamlit run src/openclaw_fleet_console.py --server.port 8510
@@ -36,10 +36,6 @@ def inject_styles() -> None:
             --text-1: #f8fafc;
             --text-2: #cbd5e1;
             --text-3: #94a3b8;
-            --accent: #60a5fa;
-            --danger: #f87171;
-            --success: #34d399;
-            --warning: #fbbf24;
         }
         .stApp {
             background: linear-gradient(180deg, var(--bg-0) 0%, var(--bg-2) 38%, var(--bg-1) 100%);
@@ -80,6 +76,7 @@ def inject_styles() -> None:
             border-radius: 999px;
             font-size: .78rem;
             margin-right: .4rem;
+            margin-bottom: .3rem;
             border: 1px solid rgba(148,163,184,.18);
             background: rgba(30,41,59,.75);
         }
@@ -122,6 +119,11 @@ def safe_post(path: str, payload: dict) -> dict:
         return {"error": str(exc)}
 
 
+def get_machine_options() -> list[dict]:
+    data = safe_get("/api/fleet/machines")
+    return data.get("machines", []) if not data.get("error") else []
+
+
 def render_status_page() -> None:
     data = safe_get("/api/fleet/machines")
     hero("Fleet Status", "统一查看主机 / 测试机 / 正式机的 OpenClaw 健康状态。")
@@ -135,9 +137,8 @@ def render_status_page() -> None:
     col3.metric("Degraded", data.get("degraded", 0))
     col4.metric("Offline", data.get("offline", 0))
 
-    machines = data.get("machines", [])
     rows = []
-    for item in machines:
+    for item in data.get("machines", []):
         rows.append(
             {
                 "machine": item.get("machine_name"),
@@ -148,15 +149,15 @@ def render_status_page() -> None:
                 "provider": item.get("provider", {}).get("status"),
                 "sandbox": item.get("sandbox", {}).get("status"),
                 "sessions": item.get("sessions", {}).get("active_count"),
-                "security_warn": item.get("security", {}).get("warn"),
-                "security_critical": item.get("security", {}).get("critical"),
+                "warn": item.get("security", {}).get("warn"),
+                "critical": item.get("security", {}).get("critical"),
                 "last_error": item.get("error", {}).get("last_error"),
                 "last_seen": item.get("last_seen"),
             }
         )
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-    for machine in machines:
+    for machine in data.get("machines", []):
         with st.expander(f"{machine.get('machine_name')} · {machine.get('role')} · {machine.get('online_status')}"):
             st.json(machine)
 
@@ -167,37 +168,56 @@ def render_machines_page() -> None:
     if data.get("error"):
         st.error(data["error"])
         return
+
     for machine in data.get("machines", []):
         st.markdown(
             f"<div class='panel-card'><div class='panel-title'>{machine.get('machine_name')}</div>"
-            f"<div class='muted'>role={machine.get('role')} · online={machine.get('online_status')} · dashboard={machine.get('gateway', {}).get('dashboard_url')}</div>"
-            f"<div class='muted'>model={machine.get('provider', {}).get('model')} · sandbox={machine.get('sandbox', {}).get('status')} · warn={machine.get('security', {}).get('warn')}</div></div>",
+            f"<div class='muted'>id={machine.get('machine_id')} · role={machine.get('role')} · online={machine.get('online_status')}</div>"
+            f"<div class='muted'>dashboard={machine.get('gateway', {}).get('dashboard_url')} · model={machine.get('provider', {}).get('model')}</div>"
+            f"<div class='muted'>sandbox={machine.get('sandbox', {}).get('status')} · warn={machine.get('security', {}).get('warn')} · critical={machine.get('security', {}).get('critical')}</div></div>",
             unsafe_allow_html=True,
         )
 
 
 def render_chat_page() -> None:
-    hero("Chat", "从一个页面进入本地 Fleet session，验证多机聊天控制面的最小闭环。")
-    agents = safe_get("/api/fleet/machines/local-main/agents")
-    sessions = safe_get("/api/fleet/machines/local-main/agents/main/sessions")
+    hero("Chat", "多机聊天控制面第二阶段：支持选择机器，并预留远端转发入口。")
+    machines = get_machine_options()
+    if not machines:
+        st.error("无法加载机器列表")
+        return
+
+    machine_map = {m["machine_name"]: m for m in machines}
+    selected_machine_name = st.selectbox("选择机器", list(machine_map.keys()))
+    selected_machine = machine_map[selected_machine_name]
+    machine_id = selected_machine["machine_id"]
+    agent_name = selected_machine.get("agent_name", "main")
+
+    agents = safe_get(f"/api/fleet/machines/{machine_id}/agents")
+    sessions = safe_get(f"/api/fleet/machines/{machine_id}/agents/{agent_name}/sessions")
 
     left, middle, right = st.columns([1.1, 1.1, 2.3])
     with left:
-        panel("Machines / Agents", "第一版先接本机 local-main。")
+        panel("Machines / Agents", "当前支持本机闭环 + 远端占位路由。")
+        st.markdown(
+            f"<span class='pill'>{selected_machine.get('machine_name')}</span>"
+            f"<span class='pill'>{selected_machine.get('role')}</span>"
+            f"<span class='pill'>{selected_machine.get('online_status')}</span>",
+            unsafe_allow_html=True,
+        )
         if agents.get("error"):
             st.error(agents["error"])
         else:
             for agent in agents.get("agents", []):
                 st.markdown(
-                    f"<span class='pill'>local-main</span><span class='pill'>{agent.get('agent_name')}</span><span class='pill'>{agent.get('model')}</span>",
+                    f"<span class='pill'>{agent.get('agent_name')}</span><span class='pill'>{agent.get('model')}</span>",
                     unsafe_allow_html=True,
                 )
 
     session_items = sessions.get("sessions", []) if not sessions.get("error") else []
-    selected_session = session_items[0]["session_key"] if session_items else "fleet:local:main"
+    selected_session = session_items[0]["session_key"] if session_items else f"fleet:{machine_id}:main"
 
     with middle:
-        panel("Sessions", "展示最近 session，后续可扩展成多机切换。")
+        panel("Sessions", "本机展示真实 session，远端展示占位 session。")
         if sessions.get("error"):
             st.error(sessions["error"])
         else:
@@ -208,7 +228,7 @@ def render_chat_page() -> None:
                 )
 
     with right:
-        panel("Conversation", "发送消息到本地 Fleet session，并显示最小 echo 回复。")
+        panel("Conversation", "本机为真实本地闭环；远端当前为 placeholder，下一阶段接真实转发。")
         messages = safe_get(f"/api/fleet/sessions/{selected_session}/messages")
         if messages.get("error"):
             st.error(messages["error"])
@@ -219,15 +239,13 @@ def render_chat_page() -> None:
                     st.markdown(msg.get("content", ""))
                     st.caption(msg.get("time", ""))
 
-        user_input = st.chat_input("给 local fleet session 发送一条消息")
+        user_input = st.chat_input(f"给 {selected_machine.get('machine_name')} 发送一条消息")
         if user_input:
-            result = safe_post(
-                f"/api/fleet/sessions/{selected_session}/messages",
-                {"message": user_input},
-            )
+            result = safe_post(f"/api/fleet/sessions/{selected_session}/messages", {"message": user_input})
             if result.get("error"):
                 st.error(result["error"])
             else:
+                st.success(f"已发送，mode={result.get('mode', 'unknown')}")
                 st.rerun()
 
 
@@ -235,7 +253,7 @@ inject_styles()
 
 with st.sidebar:
     st.title("🛰️ OpenClaw Fleet")
-    st.caption("纯 OpenClaw 多机控制台骨架")
+    st.caption("纯 OpenClaw 多机控制台第二阶段")
     page = st.radio("导航", ["Status", "Chat", "Machines"], label_visibility="collapsed")
     st.markdown("---")
     st.caption(f"API: {API_BASE}")
