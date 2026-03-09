@@ -62,6 +62,19 @@ bash scripts/run_openclaw_fleet_console.sh
 OPENCLAW_FLEET_API=http://127.0.0.1:8765 streamlit run src/openclaw_fleet_console.py --server.port 8510
 ```
 
+## 健康检查
+当前环境下，命令行 HTTP 请求如果继承系统代理，可能会导致本机 loopback 请求异常。
+
+使用下面脚本可强制禁用代理并检查 Fleet API：
+```bash
+bash scripts/check_openclaw_fleet_api.sh
+```
+
+也可指定 URL：
+```bash
+bash scripts/check_openclaw_fleet_api.sh http://127.0.0.1:8765/api/fleet/machines
+```
+
 ## 当前能力
 - 多机器 Status / Chat / Machines / Infra 页面
 - 本机真实状态聚合
