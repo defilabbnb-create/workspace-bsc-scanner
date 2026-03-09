@@ -90,6 +90,29 @@ bash scripts/check_openclaw_fleet_api.sh
 bash scripts/check_openclaw_fleet_api.sh http://127.0.0.1:8765/api/fleet/machines
 ```
 
+## 网页版 / API 自动化回归
+可直接运行一套覆盖 Console + API 关键主链路的自动化回归：
+```bash
+python3 scripts/test_openclaw_fleet_web.py
+```
+
+可选参数：
+```bash
+python3 scripts/test_openclaw_fleet_web.py \
+  --api-base http://127.0.0.1:8765 \
+  --console-url http://127.0.0.1:8510 \
+  --timeout 8
+```
+
+当前回归覆盖：
+- Console 首页可达
+- `/api/fleet/health`
+- `/api/fleet/machines`
+- `/api/fleet/summary`
+- 每台机器的 detail / agents / sessions / messages
+- 本地与远端转发消息发送
+- 每台机器 Colima 基础设施状态接口
+
 ## 正式反代 / 域名
 生成 nginx 反代配置：
 ```bash
