@@ -6,15 +6,15 @@
     }
   ],
   "meta": {
-    "durationMs": 21984,
+    "durationMs": 36019,
     "agentMeta": {
-      "sessionId": "b866e8fa-8446-4136-9e88-b9a4931e7119",
+      "sessionId": "houduan-1773087322-64675-7636",
       "provider": "ollama",
       "model": "Qwen3.5-122B-A10B-MLX-9bit-finetuned",
       "usage": {
-        "input": 60144,
-        "output": 544,
-        "total": 60688
+        "input": 60707,
+        "output": 779,
+        "total": 61486
       },
       "lastCallUsage": {
         "input": 0,
@@ -23,13 +23,13 @@
         "cacheWrite": 0,
         "total": 0
       },
-      "compactionCount": 2
+      "compactionCount": 1
     },
     "aborted": false,
     "systemPromptReport": {
       "source": "run",
-      "generatedAt": 1773081840185,
-      "sessionId": "b866e8fa-8446-4136-9e88-b9a4931e7119",
+      "generatedAt": 1773087324319,
+      "sessionId": "houduan-1773087322-64675-7636",
       "sessionKey": "agent:main:main",
       "provider": "ollama",
       "model": "Qwen3.5-122B-A10B-MLX-9bit-finetuned",

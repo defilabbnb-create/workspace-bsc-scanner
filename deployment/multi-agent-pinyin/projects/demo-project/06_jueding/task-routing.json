@@ -1,0 +1,56 @@
+{
+  "dispatch_order": [
+    "houduan",
+    "qianduan",
+    "ceshi"
+  ],
+  "execution_mode": "parallel-by-deps",
+  "source": "host-generated-from-task-001-plan",
+  "tasks": [
+    {
+      "task_id": "task-001",
+      "role": "houduan",
+      "objective": "实现最小登录接口示例",
+      "deps": [],
+      "input_artifacts": [
+        "00_xuqiu/login.md",
+        "01_sheji/login-flow.md"
+      ],
+      "output_artifacts": [
+        "02_houduan/login_api.py",
+        "02_houduan/task-001-report.md"
+      ]
+    },
+    {
+      "task_id": "task-002",
+      "role": "qianduan",
+      "objective": "实现最小登录页面示例",
+      "deps": [],
+      "input_artifacts": [
+        "00_xuqiu/login.md",
+        "01_sheji/login-flow.md"
+      ],
+      "output_artifacts": [
+        "03_qianduan/login_page.html",
+        "03_qianduan/task-001-report.md"
+      ]
+    },
+    {
+      "task_id": "task-003",
+      "role": "ceshi",
+      "objective": "验证最小登录前后端交付",
+      "deps": [
+        "task-001",
+        "task-002"
+      ],
+      "input_artifacts": [
+        "00_xuqiu/login.md",
+        "02_houduan/login_api.py",
+        "03_qianduan/login_page.html"
+      ],
+      "output_artifacts": [
+        "04_ceshi/task-001-test-report.md"
+      ]
+    }
+  ]
+}

@@ -2,10 +2,10 @@
   "project_id": "demo-project",
   "project_name": "Demo Project",
   "status": "ready_for_review",
-  "current_stage": "qa_completed",
+  "current_stage": "qa_completed_parallel_manifest",
   "owner": "worker-chanpin",
   "blocked_by": [],
   "latest_release": null,
   "last_incident": null,
-  "updated_at": "2026-03-10T02:40:00+08:00"
+  "updated_at": "2026-03-10T04:07:00+08:00"
 }

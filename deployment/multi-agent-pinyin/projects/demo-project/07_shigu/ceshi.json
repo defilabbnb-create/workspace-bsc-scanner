@@ -6,15 +6,15 @@
     }
   ],
   "meta": {
-    "durationMs": 32553,
+    "durationMs": 33242,
     "agentMeta": {
-      "sessionId": "e7bcfc7c-62de-49ce-906c-6f439fcd0596",
+      "sessionId": "ceshi-1773087384-64675-6296",
       "provider": "ollama",
       "model": "Qwen3.5-122B-A10B-MLX-9bit-finetuned",
       "usage": {
-        "input": 108130,
-        "output": 719,
-        "total": 108849
+        "input": 48671,
+        "output": 956,
+        "total": 49627
       },
       "lastCallUsage": {
         "input": 0,
@@ -23,13 +23,13 @@
         "cacheWrite": 0,
         "total": 0
       },
-      "compactionCount": 2
+      "compactionCount": 1
     },
     "aborted": false,
     "systemPromptReport": {
       "source": "run",
-      "generatedAt": 1773081911877,
-      "sessionId": "e7bcfc7c-62de-49ce-906c-6f439fcd0596",
+      "generatedAt": 1773087386209,
+      "sessionId": "ceshi-1773087384-64675-6296",
       "sessionKey": "agent:main:main",
       "provider": "ollama",
       "model": "Qwen3.5-122B-A10B-MLX-9bit-finetuned",

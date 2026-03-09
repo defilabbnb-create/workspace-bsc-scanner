@@ -25,9 +25,31 @@ run_role() {
   local prompt="$2"
   local log_name="$3"
   local role_name="$4"
-  local session_id="${role_name}-$(date +%s)-$$"
+  local session_id="${role_name}-$(date +%s)-$$-$RANDOM"
   echo "[demo-flow] running ${container} -> ${log_name} (session=${session_id})"
   docker exec "$container" bash -lc "openclaw agent --local --agent main --session-id ${session_id} --json --timeout 180 -m $(printf '%q' "$prompt")" | tee "$LOG_DIR/$log_name"
+}
+
+run_role_with_reset() {
+  local container="$1"
+  local prompt="$2"
+  local log_name="$3"
+  local role_name="$4"
+  reset_role_sessions "$container"
+  run_role "$container" "$prompt" "$log_name" "$role_name"
+}
+
+wait_for_jobs() {
+  local failures=0
+  for pid in "$@"; do
+    if ! wait "$pid"; then
+      failures=1
+    fi
+  done
+  if [ "$failures" -ne 0 ]; then
+    echo "[demo-flow] one or more worker runs failed" >&2
+    exit 1
+  fi
 }
 
 CHANPIN_PROMPT=$(cat <<'EOF'
@@ -37,7 +59,7 @@ CHANPIN_PROMPT=$(cat <<'EOF'
 1. 写入 /workspace/projects/demo-project/01_sheji/login-flow.md
 2. 写入 /workspace/projects/demo-project/06_jueding/task-001-plan.md
 3. task-001-plan.md 必须明确说明：
-   - 推荐派发顺序：houduan -> qianduan -> ceshi
+   - 推荐派发顺序：houduan + qianduan 并行，之后 ceshi
    - houduan 负责最小登录接口示例
    - qianduan 负责最小登录页面示例
    - ceshi 负责验证最小登录前后端交付
@@ -47,8 +69,7 @@ CHANPIN_PROMPT=$(cat <<'EOF'
 EOF
 )
 
-reset_role_sessions worker-chanpin
-run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json chanpin
+run_role_with_reset worker-chanpin "$CHANPIN_PROMPT" chanpin.json chanpin
 
 PROJECT_ROOT="$PROJECT_ROOT" ROUTING_FILE="$ROUTING_FILE" python3 - <<'PY'
 import json, os, pathlib
@@ -56,46 +77,46 @@ project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
 routing_file = pathlib.Path(os.environ['ROUTING_FILE'])
 plan_text = (project_root / '06_jueding' / 'task-001-plan.md').read_text(encoding='utf-8')
 
-dispatch_order = ['houduan', 'qianduan', 'ceshi']
-if 'qianduan -> houduan' in plan_text:
-    dispatch_order = ['qianduan', 'houduan', 'ceshi']
-elif 'houduan -> qianduan -> ceshi' in plan_text:
-    dispatch_order = ['houduan', 'qianduan', 'ceshi']
+parallel_hint = 'houduan + qianduan 并行' in plan_text or 'houduan 与 qianduan 并行' in plan_text
 
 routing = {
-    'dispatch_order': dispatch_order,
+    'dispatch_order': ['houduan', 'qianduan', 'ceshi'],
+    'execution_mode': 'parallel-by-deps' if parallel_hint else 'serial-fallback',
     'source': 'host-generated-from-task-001-plan',
     'tasks': [
         {
             'task_id': 'task-001',
             'role': 'houduan',
             'objective': '实现最小登录接口示例',
+            'deps': [],
             'input_artifacts': ['00_xuqiu/login.md', '01_sheji/login-flow.md'],
-            'output_artifacts': ['02_houduan/login_api.py', '02_houduan/task-001-report.md'],
+            'output_artifacts': ['02_houduan/login_api.py', '02_houduan/task-001-report.md']
         },
         {
             'task_id': 'task-002',
             'role': 'qianduan',
             'objective': '实现最小登录页面示例',
+            'deps': [],
             'input_artifacts': ['00_xuqiu/login.md', '01_sheji/login-flow.md'],
-            'output_artifacts': ['03_qianduan/login_page.html', '03_qianduan/task-001-report.md'],
+            'output_artifacts': ['03_qianduan/login_page.html', '03_qianduan/task-001-report.md']
         },
         {
             'task_id': 'task-003',
             'role': 'ceshi',
             'objective': '验证最小登录前后端交付',
+            'deps': ['task-001', 'task-002'],
             'input_artifacts': ['00_xuqiu/login.md', '02_houduan/login_api.py', '03_qianduan/login_page.html'],
-            'output_artifacts': ['04_ceshi/task-001-test-report.md'],
-        },
-    ],
+            'output_artifacts': ['04_ceshi/task-001-test-report.md']
+        }
+    ]
 }
 routing_file.write_text(json.dumps(routing, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 p = project_root / 'tasks' / 'task-001.json'
 data = json.loads(p.read_text(encoding='utf-8'))
 data['status'] = 'in_progress'
-data['next_step'] = 'route_from_host_manifest'
-data['updated_at'] = '2026-03-10T03:35:00+08:00'
+data['next_step'] = 'route_from_host_manifest_parallel'
+data['updated_at'] = '2026-03-10T04:06:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 PY
 
@@ -116,6 +137,7 @@ print(f"""你是 houduan。项目路径是 /workspace/projects/demo-project 。
 任务单：
 - task_id: {item['task_id']}
 - objective: {item['objective']}
+- deps: {item.get('deps', [])}
 
 要求：
 1. 实现 /workspace/projects/demo-project/{item['output_artifacts'][0]}
@@ -141,6 +163,7 @@ print(f"""你是 qianduan。项目路径是 /workspace/projects/demo-project 。
 任务单：
 - task_id: {item['task_id']}
 - objective: {item['objective']}
+- deps: {item.get('deps', [])}
 
 要求：
 1. 实现 /workspace/projects/demo-project/{item['output_artifacts'][0]}
@@ -171,6 +194,7 @@ print(f"""你是 ceshi。项目路径是 /workspace/projects/demo-project 。
 任务单：
 - task_id: {item['task_id']}
 - objective: {item['objective']}
+- deps: {item.get('deps', [])}
 
 要求：
 1. 写入 /workspace/projects/demo-project/{item['output_artifacts'][0]}
@@ -185,9 +209,14 @@ print(f"""你是 ceshi。项目路径是 /workspace/projects/demo-project 。
 PY
 )
 
-run_role worker-houduan "$HOUDUAN_PROMPT" houduan.json houduan
-run_role worker-qianduan "$QIANDUAN_PROMPT" qianduan.json qianduan
-run_role worker-ceshi "$CESHI_PROMPT" ceshi.json ceshi
+pids=()
+run_role_with_reset worker-houduan "$HOUDUAN_PROMPT" houduan.json houduan &
+pids+=("$!")
+run_role_with_reset worker-qianduan "$QIANDUAN_PROMPT" qianduan.json qianduan &
+pids+=("$!")
+wait_for_jobs "${pids[@]}"
+
+run_role_with_reset worker-ceshi "$CESHI_PROMPT" ceshi.json ceshi
 
 PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
 import json, os, pathlib
@@ -195,15 +224,15 @@ project_root = pathlib.Path(os.environ['PROJECT_ROOT'])
 p = project_root / 'STATUS.json'
 data = json.loads(p.read_text())
 data['status'] = 'ready_for_review'
-data['current_stage'] = 'qa_completed'
-data['updated_at'] = '2026-03-10T03:36:00+08:00'
+data['current_stage'] = 'qa_completed_parallel_manifest'
+data['updated_at'] = '2026-03-10T04:07:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 t = project_root / 'tasks' / 'task-001.json'
 task = json.loads(t.read_text())
 task['status'] = 'done'
 task['next_step'] = 'ready_for_review'
-task['updated_at'] = '2026-03-10T03:36:00+08:00'
+task['updated_at'] = '2026-03-10T04:07:00+08:00'
 t.write_text(json.dumps(task, ensure_ascii=False, indent=2) + '\n')
 PY
 
