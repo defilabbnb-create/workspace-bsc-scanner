@@ -181,17 +181,70 @@ def inject_styles() -> None:
             padding: .95rem 1rem;
             margin-bottom: 1rem;
         }
-        .status-strip {
+        .workflow-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: .8rem;
+            gap: .9rem;
             margin-bottom: 1rem;
         }
-        .status-mini {
-            background: linear-gradient(180deg, rgba(15,23,42,.88), rgba(15,23,42,.74));
-            border: 1px solid rgba(96,165,250,.10);
+        .workflow-card {
+            background: linear-gradient(180deg, rgba(12,19,34,.96), rgba(13,20,36,.78));
+            border: 1px solid rgba(96,165,250,.14);
+            border-radius: 20px;
+            padding: 1rem 1rem .95rem;
+            min-height: 132px;
+            box-shadow: 0 12px 30px rgba(0,0,0,.18);
+        }
+        .workflow-step {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 999px;
+            background: rgba(56,189,248,.14);
+            color: #93c5fd;
+            font-weight: 900;
+            margin-bottom: .65rem;
+        }
+        .workflow-title {
+            color: var(--text-1);
+            font-size: 1rem;
+            font-weight: 800;
+            margin-bottom: .35rem;
+        }
+        .workflow-desc {
+            color: var(--text-3);
+            font-size: .85rem;
+            line-height: 1.6;
+        }
+        .insight-strip {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: .85rem;
+            margin-bottom: 1rem;
+        }
+        .insight-card {
+            background: linear-gradient(180deg, rgba(15,23,42,.90), rgba(15,23,42,.72));
+            border: 1px solid rgba(148,163,184,.10);
             border-radius: 18px;
-            padding: .85rem .95rem;
+            padding: .95rem 1rem;
+        }
+        .insight-title {
+            color: var(--text-2);
+            font-size: .88rem;
+            font-weight: 800;
+            margin-bottom: .35rem;
+        }
+        .insight-body {
+            color: var(--text-3);
+            font-size: .84rem;
+            line-height: 1.6;
+        }
+        @media (max-width: 1100px) {
+            .workflow-grid, .insight-strip, .status-strip {
+                grid-template-columns: 1fr;
+            }
         }
         .status-mini-label {
             color: var(--text-3);
@@ -451,11 +504,63 @@ def build_conflict_findings(machines: list[dict]) -> list[str]:
     return findings
 
 
+def render_video_learning_brief() -> None:
+    st.markdown("### 🎥 深度学习：自动化开发视频要点")
+    st.markdown(
+        """
+        <div class='workflow-grid'>
+            <div class='workflow-card'>
+                <div class='workflow-step'>1</div>
+                <div class='workflow-title'>先搭小队，不先堆模型</div>
+                <div class='workflow-desc'>视频核心是让多个代理形成协作链，而不是让单个模型硬扛所有开发动作。要先拆角色，再定协同边界。</div>
+            </div>
+            <div class='workflow-card'>
+                <div class='workflow-step'>2</div>
+                <div class='workflow-title'>自动化开发真正难点是上下文</div>
+                <div class='workflow-desc'>踩坑重点不在代码生成，而在任务切换、状态同步、结果验收、失败回滚。前端需要把这些状态明确展示出来。</div>
+            </div>
+            <div class='workflow-card'>
+                <div class='workflow-step'>3</div>
+                <div class='workflow-title'>流程必须可观测</div>
+                <div class='workflow-desc'>要看到谁在执行、做到了哪一步、哪里阻塞、是否完成闭环。否则“自动化”只是看起来忙，实际不可控。</div>
+            </div>
+            <div class='workflow-card'>
+                <div class='workflow-step'>4</div>
+                <div class='workflow-title'>结论：面板要产品化</div>
+                <div class='workflow-desc'>控制台不能只摆接口和 JSON，要把任务流、风险、进度、最近动作、人工接管点做成一眼能扫懂的操作面板。</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        """
+        <div class='insight-strip'>
+            <div class='insight-card'>
+                <div class='insight-title'>视频标题</div>
+                <div class='insight-body'>《我的Openclaw龙虾小队学会了合作》</div>
+            </div>
+            <div class='insight-card'>
+                <div class='insight-title'>本期主旨</div>
+                <div class='insight-body'>分享让多代理实现全自动开发时踩过的坑，以及从“能跑”进化到“能协作、能交付”的关键领悟。</div>
+            </div>
+            <div class='insight-card'>
+                <div class='insight-title'>对前端的直接要求</div>
+                <div class='insight-body'>状态页必须像 NOC，总览页要有流程卡片，聊天页要更像 IM，基础设施页要能看懂并接管。</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_status_page() -> None:
     summary = safe_get("/api/fleet/summary")
     data = safe_get("/api/fleet/machines")
     hero("状态总览", "统一查看主机、测试机、正式机的 OpenClaw 健康状态，突出异常、在线率与最近心跳。")
     page_tip("刷新策略", "状态页默认不自动刷新，避免整页频繁重载。需要时可在左侧手动开启自动刷新。")
+    render_video_learning_brief()
     if data.get("error"):
         st.error(data["error"])
         return
