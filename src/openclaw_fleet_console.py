@@ -1,4 +1,4 @@
-"""纯 OpenClaw Fleet Console 第三阶段页面。
+"""纯 OpenClaw Fleet Console 第四阶段页面。
 
 运行方式：
     streamlit run src/openclaw_fleet_console.py --server.port 8510
@@ -13,6 +13,7 @@ import requests
 import streamlit as st
 
 API_BASE = os.getenv("OPENCLAW_FLEET_API", "http://127.0.0.1:8765")
+AUTO_REFRESH_SECONDS = 15
 
 st.set_page_config(
     page_title="OpenClaw Fleet Console",
@@ -110,9 +111,9 @@ def safe_get(path: str) -> dict:
         return {"error": str(exc)}
 
 
-def safe_post(path: str, payload: dict) -> dict:
+def safe_post(path: str, payload: dict | None = None) -> dict:
     try:
-        response = requests.post(f"{API_BASE}{path}", json=payload, timeout=10)
+        response = requests.post(f"{API_BASE}{path}", json=payload or {}, timeout=30)
         response.raise_for_status()
         return response.json()
     except Exception as exc:
@@ -122,6 +123,22 @@ def safe_post(path: str, payload: dict) -> dict:
 def get_machine_options() -> list[dict]:
     data = safe_get("/api/fleet/machines")
     return data.get("machines", []) if not data.get("error") else []
+
+
+def heartbeat_age(last_seen: str) -> str:
+    if not last_seen:
+        return "n/a"
+    try:
+        ts = datetime.fromisoformat(last_seen)
+        delta = datetime.now(ts.tzinfo) - ts
+        seconds = int(delta.total_seconds())
+        if seconds < 60:
+            return f"{seconds}s ago"
+        if seconds < 3600:
+            return f"{seconds // 60}m ago"
+        return f"{seconds // 3600}h ago"
+    except Exception:
+        return last_seen
 
 
 def render_status_page() -> None:
@@ -151,14 +168,16 @@ def render_status_page() -> None:
                 "sessions": item.get("sessions", {}).get("active_count"),
                 "warn": item.get("security", {}).get("warn"),
                 "critical": item.get("security", {}).get("critical"),
+                "heartbeat_age": heartbeat_age(item.get("last_seen", "")),
                 "last_error": item.get("error", {}).get("last_error"),
-                "last_seen": item.get("last_seen"),
             }
         )
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
     for machine in data.get("machines", []):
-        with st.expander(f"{machine.get('machine_name')} · {machine.get('role')} · {machine.get('online_status')}"):
+        with st.expander(
+            f"{machine.get('machine_name')} · {machine.get('role')} · {machine.get('online_status')} · {heartbeat_age(machine.get('last_seen', ''))}"
+        ):
             st.json(machine)
 
 
@@ -172,7 +191,7 @@ def render_machines_page() -> None:
     for machine in data.get("machines", []):
         st.markdown(
             f"<div class='panel-card'><div class='panel-title'>{machine.get('machine_name')}</div>"
-            f"<div class='muted'>id={machine.get('machine_id')} · role={machine.get('role')} · online={machine.get('online_status')}</div>"
+            f"<div class='muted'>id={machine.get('machine_id')} · role={machine.get('role')} · online={machine.get('online_status')} · heartbeat={heartbeat_age(machine.get('last_seen', ''))}</div>"
             f"<div class='muted'>dashboard={machine.get('gateway', {}).get('dashboard_url')} · model={machine.get('provider', {}).get('model')}</div>"
             f"<div class='muted'>sandbox={machine.get('sandbox', {}).get('status')} · warn={machine.get('security', {}).get('warn')} · critical={machine.get('security', {}).get('critical')}</div></div>",
             unsafe_allow_html=True,
@@ -180,7 +199,7 @@ def render_machines_page() -> None:
 
 
 def render_chat_page() -> None:
-    hero("Chat", "多机聊天控制面第三阶段：支持机器切换、远端最佳努力转发与占位回退。")
+    hero("Chat", "多机聊天控制面第四阶段：支持机器切换、远端最佳努力转发与占位回退。")
     machines = get_machine_options()
     if not machines:
         st.error("无法加载机器列表")
@@ -250,11 +269,34 @@ def render_chat_page() -> None:
 
 
 def render_infra_page() -> None:
-    hero("Infra / Colima", "可视化查看 Colima / Docker / OpenClaw 相关容器运行状态。")
+    hero("Infra / Colima", "可视化查看 Colima / Docker / OpenClaw 相关容器运行状态，并提供基础控制按钮。")
     data = safe_get("/api/fleet/infra/colima")
     if data.get("error"):
         st.error(data["error"])
         return
+
+    action_cols = st.columns(4)
+    if action_cols[0].button("Colima Status"):
+        result = safe_post("/api/fleet/infra/colima/status")
+        st.session_state["colima_action_result"] = result
+    if action_cols[1].button("Colima Start"):
+        result = safe_post("/api/fleet/infra/colima/start")
+        st.session_state["colima_action_result"] = result
+    if action_cols[2].button("Colima Stop"):
+        result = safe_post("/api/fleet/infra/colima/stop")
+        st.session_state["colima_action_result"] = result
+    if action_cols[3].button("Colima Restart"):
+        result = safe_post("/api/fleet/infra/colima/restart")
+        st.session_state["colima_action_result"] = result
+
+    action_result = st.session_state.get("colima_action_result")
+    if action_result:
+        if action_result.get("error"):
+            st.error(action_result)
+        else:
+            st.success(f"colima action={action_result.get('action')} status={action_result.get('status')}")
+            with st.expander("Colima Action Result"):
+                st.json(action_result)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Colima Running", "Yes" if data.get("colima", {}).get("running") else "No")
@@ -282,8 +324,11 @@ inject_styles()
 
 with st.sidebar:
     st.title("🛰️ OpenClaw Fleet")
-    st.caption("纯 OpenClaw 多机控制台第三阶段")
+    st.caption("纯 OpenClaw 多机控制台第四阶段")
+    st.caption(f"Auto refresh target: {AUTO_REFRESH_SECONDS}s")
     page = st.radio("导航", ["Status", "Chat", "Machines", "Infra"], label_visibility="collapsed")
+    if st.button("Refresh now"):
+        st.rerun()
     st.markdown("---")
     st.caption(f"API: {API_BASE}")
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

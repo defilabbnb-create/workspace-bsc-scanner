@@ -1,10 +1,10 @@
-"""纯 OpenClaw Fleet API（第三阶段）。
+"""纯 OpenClaw Fleet API（第四阶段）。
 
 增强点：
 - 支持从配置文件加载多机器定义
 - 支持本机真实状态聚合 + 远端 API 最佳努力轮询
 - 支持本机聊天闭环与远端占位转发模式
-- 提供本机 Colima / Docker 可视化状态接口
+- 提供本机 Colima / Docker 可视化状态接口与控制动作
 
 运行方式：
     python -m src.openclaw_fleet_api
@@ -491,6 +491,7 @@ class LocalFleetRepository:
     def get_colima_status(self) -> dict[str, Any]:
         now = self._now()
         code, stdout, stderr = self._run_cmd(["colima", "status"], timeout=8)
+        installed = not (code != 0 and "not found" in stderr.lower())
         running = code == 0 and "running" in stdout.lower()
         docker_ok = self._docker_ok()
         docker_ps_code, docker_ps_stdout, docker_ps_stderr = self._run_cmd(
@@ -508,9 +509,10 @@ class LocalFleetRepository:
         return {
             "generated_at": now,
             "colima": {
-                "installed": code == 0 or "colima" not in stderr.lower(),
+                "installed": installed,
                 "running": running,
                 "raw_status": stdout.strip() or stderr.strip(),
+                "actions": ["status", "start", "stop", "restart"],
             },
             "docker": {
                 "available": docker_ok,
@@ -518,7 +520,25 @@ class LocalFleetRepository:
                 "raw_info": docker_info_stdout[:2000] if docker_info_code == 0 else docker_info_stderr[:2000],
             },
             "containers": containers,
-            "openclaw_containers": [c for c in containers if "openclaw" in c["name"].lower() or "openclaw" in c["image"].lower()],
+            "openclaw_containers": [
+                c for c in containers if "openclaw" in c["name"].lower() or "openclaw" in c["image"].lower()
+            ],
+        }
+
+    def colima_action(self, action: str) -> dict[str, Any]:
+        allowed = {"start", "stop", "restart", "status"}
+        if action not in allowed:
+            return {"error": True, "code": "INVALID_ACTION", "message": action}
+        if action == "status":
+            return {"status": "ok", "action": action, "result": self.get_colima_status()}
+        code, stdout, stderr = self._run_cmd(["colima", action], timeout=120)
+        return {
+            "status": "ok" if code == 0 else "error",
+            "action": action,
+            "exit_code": code,
+            "stdout": stdout[-4000:],
+            "stderr": stderr[-4000:],
+            "result": self.get_colima_status(),
         }
 
 
@@ -583,6 +603,13 @@ def fleet_send_message(session_key: str):
 @app.route("/api/fleet/infra/colima", methods=["GET"])
 def fleet_colima_status():
     return jsonify(repo.get_colima_status())
+
+
+@app.route("/api/fleet/infra/colima/<action>", methods=["POST"])
+def fleet_colima_action(action: str):
+    result = repo.colima_action(action)
+    status_code = 400 if result.get("error") else 200
+    return jsonify(result), status_code
 
 
 def run(host: str = "127.0.0.1", port: int = 8765, debug: bool = False) -> None:
