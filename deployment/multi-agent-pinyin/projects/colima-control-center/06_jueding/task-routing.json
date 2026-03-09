@@ -1,0 +1,83 @@
+{
+  "source": "host-generated-from-colima-control-center-prd",
+  "execution_mode": "parallel-by-deps",
+  "dispatch_order": [
+    "sheji",
+    "houduan",
+    "qianduan",
+    "ceshi"
+  ],
+  "tasks": [
+    {
+      "task_id": "task-002",
+      "role": "sheji",
+      "objective": "产出 Colima Control Center 的信息架构、页面布局与高颜值暗黑控制台设计方案，直接服务 5 个核心修复目标",
+      "deps": [],
+      "input_artifacts": [
+        "00_xuqiu/colima-control-center-prd.md"
+      ],
+      "output_artifacts": [
+        "01_sheji/information-architecture.md",
+        "01_sheji/ui-wireframe.md",
+        "01_sheji/design-tokens.md",
+        "07_shigu/task-002-sheji-report.md"
+      ]
+    },
+    {
+      "task_id": "task-003",
+      "role": "houduan",
+      "objective": "实现 Colima / Docker / omxl / acceptance 的采集与控制 API，直接修复命令分散、手工检查与低门槛操作缺失问题",
+      "deps": [
+        "task-002"
+      ],
+      "input_artifacts": [
+        "00_xuqiu/colima-control-center-prd.md",
+        "01_sheji/information-architecture.md"
+      ],
+      "output_artifacts": [
+        "02_houduan/system_probe.py",
+        "02_houduan/control_api.py",
+        "02_houduan/status_schema.md",
+        "02_houduan/task-003-report.md"
+      ]
+    },
+    {
+      "task_id": "task-004",
+      "role": "qianduan",
+      "objective": "实现 Colima Control Center 的暗黑控制台前端页面与交互，直接修复缺少统一总览、可视操作不足与页面不够像控制台的问题",
+      "deps": [
+        "task-002"
+      ],
+      "input_artifacts": [
+        "00_xuqiu/colima-control-center-prd.md",
+        "01_sheji/ui-wireframe.md",
+        "01_sheji/design-tokens.md",
+        "02_houduan/status_schema.md"
+      ],
+      "output_artifacts": [
+        "03_qianduan/dashboard_app.py",
+        "03_qianduan/components.md",
+        "03_qianduan/task-004-report.md"
+      ]
+    },
+    {
+      "task_id": "task-005",
+      "role": "ceshi",
+      "objective": "验证 Colima Control Center V1 是否真正收口 5 个核心修复目标，并完成状态可视化、低风险控制与验收闭环验证",
+      "deps": [
+        "task-003",
+        "task-004"
+      ],
+      "input_artifacts": [
+        "00_xuqiu/colima-control-center-prd.md",
+        "02_houduan/control_api.py",
+        "03_qianduan/dashboard_app.py"
+      ],
+      "output_artifacts": [
+        "04_ceshi/test-plan.md",
+        "04_ceshi/test-report.md",
+        "07_shigu/task-005-ceshi-report.md"
+      ]
+    }
+  ]
+}
