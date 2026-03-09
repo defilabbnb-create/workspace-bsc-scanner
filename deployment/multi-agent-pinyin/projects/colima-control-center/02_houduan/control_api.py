@@ -9,6 +9,8 @@ from pydantic import BaseModel
 
 from system_probe import (
     ACCEPTANCE_COMMAND,
+    _aggregate_alerts,
+    _get_cached_alerts,
     clear_cache,
     get_containers_status,
     get_health_status,
@@ -126,3 +128,22 @@ def control_acceptance_run() -> dict[str, Any]:
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/alerts")
+def get_alerts() -> dict[str, Any]:
+    """获取所有告警聚合信息"""
+    return _get_cached_alerts()
+
+
+@app.post("/api/alerts/clear")
+def clear_alerts(component: str | None = None) -> dict[str, Any]:
+    """清除告警（可选按组件）"""
+    from system_probe import clear_alerts as _clear_alerts
+    
+    _clear_alerts(component)
+    return {
+        "status": "success",
+        "message": f"alerts cleared for component: {component}" if component else "all alerts cleared",
+        "updated_at": int(time.time()),
+    }
