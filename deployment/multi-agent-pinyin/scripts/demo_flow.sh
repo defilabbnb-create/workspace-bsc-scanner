@@ -14,12 +14,20 @@ mkdir -p \
   "$PROJECT_ROOT/07_shigu" \
   "$LOG_DIR"
 
+reset_role_sessions() {
+  local container="$1"
+  echo "[demo-flow] reset sessions for ${container}"
+  docker exec "$container" bash -lc 'rm -f /state/agents/main/sessions/*.jsonl /state/agents/main/sessions/sessions.json 2>/dev/null || true; mkdir -p /state/agents/main/sessions'
+}
+
 run_role() {
   local container="$1"
   local prompt="$2"
   local log_name="$3"
-  echo "[demo-flow] running ${container} -> ${log_name}"
-  docker exec "$container" bash -lc "openclaw agent --local --agent main --json --timeout 180 -m $(printf '%q' "$prompt")" | tee "$LOG_DIR/$log_name"
+  local role_name="$4"
+  local session_id="${role_name}-$(date +%s)-$$"
+  echo "[demo-flow] running ${container} -> ${log_name} (session=${session_id})"
+  docker exec "$container" bash -lc "openclaw agent --local --agent main --session-id ${session_id} --json --timeout 180 -m $(printf '%q' "$prompt")" | tee "$LOG_DIR/$log_name"
 }
 
 CHANPIN_PROMPT=$(cat <<'EOF'
@@ -39,7 +47,8 @@ CHANPIN_PROMPT=$(cat <<'EOF'
 EOF
 )
 
-run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json
+reset_role_sessions worker-chanpin
+run_role worker-chanpin "$CHANPIN_PROMPT" chanpin.json chanpin
 
 PROJECT_ROOT="$PROJECT_ROOT" ROUTING_FILE="$ROUTING_FILE" python3 - <<'PY'
 import json, os, pathlib
@@ -86,7 +95,7 @@ p = project_root / 'tasks' / 'task-001.json'
 data = json.loads(p.read_text(encoding='utf-8'))
 data['status'] = 'in_progress'
 data['next_step'] = 'route_from_host_manifest'
-data['updated_at'] = '2026-03-10T03:16:00+08:00'
+data['updated_at'] = '2026-03-10T03:35:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 PY
 
@@ -176,9 +185,9 @@ print(f"""你是 ceshi。项目路径是 /workspace/projects/demo-project 。
 PY
 )
 
-run_role worker-houduan "$HOUDUAN_PROMPT" houduan.json
-run_role worker-qianduan "$QIANDUAN_PROMPT" qianduan.json
-run_role worker-ceshi "$CESHI_PROMPT" ceshi.json
+run_role worker-houduan "$HOUDUAN_PROMPT" houduan.json houduan
+run_role worker-qianduan "$QIANDUAN_PROMPT" qianduan.json qianduan
+run_role worker-ceshi "$CESHI_PROMPT" ceshi.json ceshi
 
 PROJECT_ROOT="$PROJECT_ROOT" python3 - <<'PY'
 import json, os, pathlib
@@ -187,14 +196,14 @@ p = project_root / 'STATUS.json'
 data = json.loads(p.read_text())
 data['status'] = 'ready_for_review'
 data['current_stage'] = 'qa_completed'
-data['updated_at'] = '2026-03-10T03:17:00+08:00'
+data['updated_at'] = '2026-03-10T03:36:00+08:00'
 p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 t = project_root / 'tasks' / 'task-001.json'
 task = json.loads(t.read_text())
 task['status'] = 'done'
 task['next_step'] = 'ready_for_review'
-task['updated_at'] = '2026-03-10T03:17:00+08:00'
+task['updated_at'] = '2026-03-10T03:36:00+08:00'
 t.write_text(json.dumps(task, ensure_ascii=False, indent=2) + '\n')
 PY
 

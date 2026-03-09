@@ -65,6 +65,11 @@
 
 这样可以避开 `chanpin` 对结构化 JSON 写入不稳定的问题，同时保留最小可编排闭环。
 
+## session 隔离策略
+`demo_flow.sh` 当前为每个角色运行注入独立 `--session-id`。
+此外，`worker-chanpin` 在执行前会清空 `/state/agents/main/sessions/` 下的历史 session 文件。
+这样可以避免复用历史脏 session，减少像 `chanpin` 之前那种“旧失败上下文残留后再次触发 400” 的问题。
+
 ## 宿主机总控入口
 使用：
 - `bash scripts/zongkong_dispatch.sh status`
