@@ -324,6 +324,43 @@ class LocalFleetRepository:
             "machines": machines,
         }
 
+    def get_fleet_summary(self) -> dict[str, Any]:
+        payload = self.list_machines()
+        machines = payload.get("machines", [])
+        alerting = []
+        for machine in machines:
+            issues: list[str] = []
+            if machine.get("online_status") in {"degraded", "offline", "unknown"}:
+                issues.append(f"online={machine.get('online_status')}")
+            if machine.get("security", {}).get("critical", 0) > 0:
+                issues.append(f"security_critical={machine.get('security', {}).get('critical', 0)}")
+            if machine.get("security", {}).get("warn", 0) > 0:
+                issues.append(f"security_warn={machine.get('security', {}).get('warn', 0)}")
+            if machine.get("error", {}).get("last_error"):
+                issues.append(machine.get("error", {}).get("last_error"))
+            if issues:
+                alerting.append(
+                    {
+                        "machine_id": machine.get("machine_id"),
+                        "machine_name": machine.get("machine_name"),
+                        "role": machine.get("role"),
+                        "issues": issues,
+                        "last_seen": machine.get("last_seen"),
+                    }
+                )
+
+        return {
+            "generated_at": payload.get("generated_at", self._now()),
+            "fleet": {
+                "total": payload.get("total", 0),
+                "online": payload.get("online", 0),
+                "degraded": payload.get("degraded", 0),
+                "offline": payload.get("offline", 0),
+                "alerting": len(alerting),
+            },
+            "alerting_machines": alerting,
+        }
+
     def get_machine(self, machine_id: str) -> dict[str, Any] | None:
         for machine in self.list_machines().get("machines", []):
             if machine.get("machine_id") == machine_id:
@@ -619,6 +656,11 @@ app = Flask(__name__)
 @app.route("/api/fleet/health", methods=["GET"])
 def fleet_health():
     return jsonify({"status": "ok", "service": "openclaw-fleet-api"})
+
+
+@app.route("/api/fleet/summary", methods=["GET"])
+def fleet_summary():
+    return jsonify(repo.get_fleet_summary())
 
 
 @app.route("/api/fleet/machines", methods=["GET"])

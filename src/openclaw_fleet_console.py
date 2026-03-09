@@ -155,17 +155,20 @@ def maybe_auto_refresh() -> None:
 
 
 def render_status_page() -> None:
+    summary = safe_get("/api/fleet/summary")
     data = safe_get("/api/fleet/machines")
     hero("Fleet Status", "统一查看主机 / 测试机 / 正式机的 OpenClaw 健康状态。")
     if data.get("error"):
         st.error(data["error"])
         return
 
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3, col4, col5 = st.columns(5)
+    fleet = summary.get("fleet", {}) if not summary.get("error") else {}
     col1.metric("Machines", data.get("total", 0))
     col2.metric("Online", data.get("online", 0))
     col3.metric("Degraded", data.get("degraded", 0))
     col4.metric("Offline", data.get("offline", 0))
+    col5.metric("Alerting", fleet.get("alerting", 0))
 
     rows = []
     for item in data.get("machines", []):
@@ -186,6 +189,14 @@ def render_status_page() -> None:
             }
         )
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    if not summary.get("error") and summary.get("alerting_machines"):
+        st.markdown("### Alerting Machines")
+        for item in summary.get("alerting_machines", []):
+            st.warning(
+                f"{item.get('machine_name')} ({item.get('role')}) · seen {time_ago(item.get('last_seen', ''))} · "
+                + "; ".join(item.get("issues", []))
+            )
 
     for machine in data.get("machines", []):
         with st.expander(
