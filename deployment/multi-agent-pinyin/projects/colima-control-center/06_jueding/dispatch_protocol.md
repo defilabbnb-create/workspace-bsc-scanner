@@ -31,6 +31,34 @@
 - 追加 `task_events.jsonl`
 - 更新 `task_state.json`
 
+## 关键补充：ACK 不是完成
+### 禁止 ACK-only completion
+如果执行单元在 `mode=run` 下：
+- 只返回 ACK
+- 没有继续编辑 / 验证 / 提交
+- 任务直接结束
+
+则必须判定为：
+- `invalid_completion`
+
+不能判定为：
+- `done`
+- `verified`
+- 正常完成
+
+### 原因
+`run` 模式是一次性执行，子代理如果把 ACK 当成最终交付，会导致：
+- 看似已接单
+- 实际未执行主任务
+- 状态机被误导
+
+### 修正策略
+1. ACK 只代表接单，不代表开工完成
+2. 若 `run` 模式只回 ACK 即退出，直接记为 `invalid_completion`
+3. 这类任务后续必须：
+   - 改成 `persistent_session_worker` 模式重派
+   - 或者由 dispatcher 分两次投递（先接单，再提交执行命令）
+
 ## 标准状态
 - `planned`
 - `dispatched`
@@ -39,6 +67,7 @@
 - `accepted_but_idle`
 - `dispatch_timeout`
 - `stalled`
+- `invalid_completion`
 - `blocked`
 - `done`
 - `verified`
@@ -47,6 +76,7 @@
 - 30 秒无 ACK -> `dispatch_timeout`
 - 60 秒有 ACK 但无 running 迹象 -> `accepted_but_idle`
 - 15 分钟无新事件 -> `stalled`
+- ACK 后立即结束且无主任务产出 -> `invalid_completion`
 - `done` 后等待主线验收 -> `verified`
 
 ## 对外汇报口径
@@ -54,6 +84,7 @@
 2. 已派发，待接单
 3. 已接单，执行中
 4. 已完成，待验收
+5. 接单后异常结束（invalid completion）
 
 ## 当前落地文件
 - `06_jueding/dispatch_queue.json`

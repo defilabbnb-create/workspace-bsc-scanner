@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +14,12 @@ RECEIPTS = ROOT / '06_jueding' / 'acceptance_receipts.json'
 EVENTS = ROOT / '06_jueding' / 'task_events.jsonl'
 OWNERSHIP = ROOT / '06_jueding' / 'ownership_map.md'
 OUT = ROOT / '07_shigu' / 'watchdog_report.md'
+
+TERMINAL_FAILURES = {'invalid_completion', 'dispatch_timeout', 'stalled'}
+WAITING_STATUSES = {
+    'planned', 'dispatched', 'accepted', 'running', 'blocked',
+    'dispatch_timeout', 'accepted_but_idle', 'stalled', 'invalid_completion'
+}
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -41,16 +47,31 @@ def parse_ts(value: str | None) -> datetime | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value)
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt
     except ValueError:
         return None
+
+
+def now_local() -> datetime:
+    return datetime.now().astimezone()
 
 
 def group_latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     latest: dict[str, dict[str, Any]] = {}
     for event in events:
         task_id = event.get('task_id')
-        if task_id:
+        if not task_id:
+            continue
+        prev = latest.get(task_id)
+        if prev is None:
+            latest[task_id] = event
+            continue
+        prev_ts = parse_ts(prev.get('ts'))
+        cur_ts = parse_ts(event.get('ts'))
+        if prev_ts is None or (cur_ts is not None and cur_ts >= prev_ts):
             latest[task_id] = event
     return latest
 
@@ -62,8 +83,8 @@ def main() -> None:
     receipts = load_json(RECEIPTS)
     events = load_events(EVENTS)
     latest = group_latest(events)
-    now = datetime.now()
-    now_str = now.strftime('%Y-%m-%d %H:%M:%S')
+    now = now_local()
+    now_str = now.strftime('%Y-%m-%d %H:%M:%S %z')
 
     ack_timeout = int(runtime.get('ack_timeout_seconds', 30))
     idle_timeout = int(runtime.get('idle_timeout_seconds', 60))
@@ -80,7 +101,8 @@ def main() -> None:
     ]
 
     for item in queue.get('queue', []):
-        lines.append(f"- {item.get('task_id')}: {item.get('status')} | role={item.get('role')} | model={item.get('model')}")
+        suffix = f" | failure={item.get('last_failure')}" if item.get('last_failure') else ''
+        lines.append(f"- {item.get('task_id')}: {item.get('status')} | role={item.get('role')} | model={item.get('model')}{suffix}")
 
     lines.extend(['', '## Active Runs'])
     active = runtime.get('active_runs', [])
@@ -96,22 +118,28 @@ def main() -> None:
         for item in recs
     ] or ['- none'])
 
-    lines.extend(['', '## Timeout Signals'])
+    lines.extend(['', '## Timeout / Protocol Signals'])
     timeout_lines: list[str] = []
     for item in active:
         task_id = item.get('task_id')
+        status = item.get('status')
         dispatched_at = parse_ts(item.get('dispatched_at'))
         accepted_at = parse_ts(item.get('accepted_at'))
         running_at = parse_ts(item.get('running_at'))
         ended_at = parse_ts(item.get('ended_at'))
-        latest_event = parse_ts(latest.get(task_id, {}).get('ts')) if task_id in latest else None
+        latest_event = latest.get(task_id, {}) if task_id in latest else {}
+        latest_event_ts = parse_ts(latest_event.get('ts'))
+        latest_name = latest_event.get('event')
         if ended_at:
+            continue
+        if latest_name in TERMINAL_FAILURES:
+            timeout_lines.append(f'- {task_id}: {latest_name} ({latest_event.get("reason", "protocol violation")})')
             continue
         if dispatched_at and not accepted_at and now - dispatched_at > timedelta(seconds=ack_timeout):
             timeout_lines.append(f'- {task_id}: dispatch_timeout (no ACK within {ack_timeout}s)')
         if accepted_at and not running_at and now - accepted_at > timedelta(seconds=idle_timeout):
             timeout_lines.append(f'- {task_id}: accepted_but_idle (no running signal within {idle_timeout}s)')
-        if latest_event and now - latest_event > timedelta(seconds=stalled_timeout):
+        if latest_event_ts and now - latest_event_ts > timedelta(seconds=stalled_timeout):
             timeout_lines.append(f'- {task_id}: stalled (no new event within {stalled_timeout}s)')
     lines.extend(timeout_lines or ['- none'])
 
@@ -124,7 +152,7 @@ def main() -> None:
     waiting = [
         f"- {k}: {v.get('status')} | next={v.get('next_step')}"
         for k, v in tasks.items()
-        if v.get('status') in {'planned', 'dispatched', 'accepted', 'running', 'blocked', 'dispatch_timeout', 'accepted_but_idle', 'stalled'}
+        if v.get('status') in WAITING_STATUSES
     ]
     lines.extend(waiting or ['- none'])
 

@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
-  "version": 2,
-  "updated_at": "2026-03-10T07:17:00+08:00",
+  "version": 3,
+  "updated_at": "2026-03-10T07:29:00+08:00",
   "workflow": {
     "phase": "sprint-1-dispatch-protocol",
     "state": "running",
@@ -21,13 +21,13 @@
     },
     "task-006B": {
       "role": "houduan",
-      "status": "planned",
+      "status": "invalid_completion",
       "owner_files": ["02_houduan/control_api.py"],
       "depends_on": [],
-      "run_id": null,
-      "session_key": null,
+      "run_id": "44cfcb75-ad23-4a6a-8a75-d60da1983fd3",
+      "session_key": "agent:main:subagent:691bce39-d419-436a-aeff-47af11dab0ba",
       "commit": null,
-      "next_step": "dispatch_and_require_ack"
+      "next_step": "redispatch_on_persistent_worker"
     },
     "task-007A": {
       "role": "qianduan",
@@ -51,13 +51,13 @@
     },
     "task-008A": {
       "role": "ceshi",
-      "status": "planned",
+      "status": "invalid_completion",
       "owner_files": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
       "depends_on": [],
-      "run_id": null,
-      "session_key": null,
+      "run_id": "138bf567-1abb-4b57-936f-7ee1fd76cc75",
+      "session_key": "agent:main:subagent:81ba573a-99de-4c54-acb7-5d239b06a95b",
       "commit": null,
-      "next_step": "dispatch_and_require_ack"
+      "next_step": "redispatch_on_persistent_worker"
     },
     "task-008B": {
       "role": "ceshi",

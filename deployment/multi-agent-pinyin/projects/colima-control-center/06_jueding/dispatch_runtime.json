@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
   "protocol": "two-phase-dispatch",
-  "updated_at": "2026-03-10T07:17:00+08:00",
+  "updated_at": "2026-03-10T07:29:00+08:00",
   "ack_timeout_seconds": 30,
   "idle_timeout_seconds": 60,
   "stalled_timeout_seconds": 900,
@@ -51,6 +51,22 @@
     }
   ],
   "recent_failures": [
+    {
+      "task_id": "task-006B",
+      "label": "ccc-task-006B-houduan-122b",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "status": "invalid_completion",
+      "resolution": "ack_only_completion_on_run_mode"
+    },
+    {
+      "task_id": "task-008A",
+      "label": "ccc-task-008A-ceshi-122b",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "invalid_completion",
+      "resolution": "ack_only_completion_on_run_mode"
+    },
     {
       "task_id": "task-006",
       "label": "ccc-task-006-houduan",
