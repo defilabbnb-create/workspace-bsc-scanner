@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "project_id": "colima-control-center",
+  "generated_at": "2026-03-10T07:52:00+08:00",
+  "defects": [
+    {
+      "defect_id": "defect-008A-001",
+      "source_task": "task-008A",
+      "source_run_id": "52f6b6a0-6a64-447a-8723-631cf844b89f",
+      "severity": "P1",
+      "owner_role": "ceshi",
+      "summary": "测试准备任务在协议文件更新阶段失败，未产出正式 checklist 与 prep report",
+      "repro_steps": [
+        "派发 task-008A rerun",
+        "要求先写 ACK 到协议文件再继续执行",
+        "执行阶段返回 failed: 400 status code"
+      ],
+      "expected": "产出 test-plan.md 更新与 task-008A-ceshi-prep-report.md，并写回协议状态",
+      "actual": "子任务失败退出，未形成正式交付",
+      "impacted_scope": [
+        "04_ceshi/test-plan.md",
+        "07_shigu/task-008A-ceshi-prep-report.md",
+        "06_jueding/task_state.json",
+        "06_jueding/dispatch_runtime.json"
+      ],
+      "blocking": true,
+      "recommended_redispatch": "task-008C",
+      "notes": "此缺陷属于执行链路失败，不是后端/前端业务功能失败。需要按新回流协议重派测试准备任务。"
+    }
+  ]
+}

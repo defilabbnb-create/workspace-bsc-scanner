@@ -1,17 +1,15 @@
 # Watchdog Report - Colima Control Center
 
-- generated_at: 2026-03-10 07:51:10 +0800
+- generated_at: 2026-03-10 07:56:17 +0800
 - workflow_state: running
 - protocol: two-phase-dispatch
 
 ## Queue Status
-- task-006B: dispatched | role=houduan | model=omlx-122b
-- task-008A: dispatched | role=ceshi | model=omlx-122b
+- task-008C: needs_redispatch | role=ceshi | model=omlx-122b | failure=task-008A_failed_in_verification
 - task-008B: blocked | role=ceshi | model=omlx-122b
 
 ## Active Runs
-- task-006B: dispatched | role=houduan | model=omlx-122b | scope=02_houduan/control_api.py
-- task-008A: dispatched | role=ceshi | model=omlx-122b | scope=04_ceshi/test-plan.md, 07_shigu/task-008A-ceshi-prep-report.md
+- none
 
 ## Acceptance Receipts
 - task-006A: accepted | accepted_at=2026-03-10T06:52:10+08:00 | eta=12m
@@ -21,9 +19,7 @@
 - task-008A: accepted | accepted_at=2026-03-10T07:24:00+08:00 | eta=8m
 
 ## Timeout / Protocol Signals
-- task-006B: dispatch_timeout (no ACK within 30s)
-- task-008A: dispatch_timeout (no ACK within 30s)
-- task-008A: stalled (no new event within 900s)
+- none
 
 ## Completed Tasks
 - task-006A: done | commit=73c20ccb
@@ -32,10 +28,10 @@
 - task-007B: done | commit=b6da89ec
 
 ## Blocked / Waiting
-- task-008A: dispatched | next=wait_for_file_ack_or_done
-- task-008B: blocked | next=wait_for_verified_dependencies
+- task-008B: blocked | next=wait_for_ready_for_retest
 
 ## Recent Failures
+- task-008A: failed_in_verification | resolution=create_task_008C_and_retest
 - task-006B: invalid_completion | resolution=ack_only_completion_on_run_mode
 - task-008A: invalid_completion | resolution=ack_only_completion_on_run_mode
 - task-006: timeout | resolution=killed_and_respawned_on_122b

@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
   "protocol": "two-phase-dispatch",
-  "updated_at": "2026-03-10T07:29:00+08:00",
+  "updated_at": "2026-03-10T07:52:00+08:00",
   "ack_timeout_seconds": 30,
   "idle_timeout_seconds": 60,
   "stalled_timeout_seconds": 900,
@@ -48,9 +48,30 @@
       "running_at": "2026-03-10T06:53:10+08:00",
       "ended_at": "2026-03-10T07:06:13+08:00",
       "commit": "b6da89ec"
+    },
+    {
+      "task_id": "task-006B",
+      "label": "ccc-task-006B-houduan-122b-rerun",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "status": "done",
+      "run_id": "fbade912-871f-4d8e-abfb-b4cb43b2715a",
+      "session_key": "agent:main:subagent:34085112-c4cf-4dc8-9eed-708927d6af9f",
+      "dispatched_at": "2026-03-10T07:36:00+08:00",
+      "running_at": "2026-03-10T07:40:29+08:00",
+      "ended_at": "2026-03-10T07:40:35+08:00",
+      "commit": "8c572a40"
     }
   ],
   "recent_failures": [
+    {
+      "task_id": "task-008A",
+      "label": "ccc-task-008A-ceshi-122b-rerun",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "failed_in_verification",
+      "resolution": "create_task_008C_and_retest"
+    },
     {
       "task_id": "task-006B",
       "label": "ccc-task-006B-houduan-122b",

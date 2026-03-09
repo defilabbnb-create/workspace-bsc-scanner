@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
   "version": 3,
-  "updated_at": "2026-03-10T07:40:35+08:00",
+  "updated_at": "2026-03-10T07:52:00+08:00",
   "workflow": {
     "phase": "sprint-1-dispatch-protocol",
     "state": "running",
@@ -51,23 +51,33 @@
     },
     "task-008A": {
       "role": "ceshi",
-      "status": "dispatched",
+      "status": "failed_in_verification",
       "owner_files": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
       "depends_on": [],
       "run_id": "52f6b6a0-6a64-447a-8723-631cf844b89f",
       "session_key": "agent:main:subagent:e9608f62-64ab-48e5-a48c-910d09556e93",
       "commit": null,
-      "next_step": "wait_for_file_ack_or_done"
+      "next_step": "create_task_008C_and_retest"
     },
     "task-008B": {
       "role": "ceshi",
       "status": "blocked",
       "owner_files": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
-      "depends_on": ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A"],
+      "depends_on": ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A", "task-008C"],
       "run_id": null,
       "session_key": null,
       "commit": null,
-      "next_step": "wait_for_verified_dependencies"
+      "next_step": "wait_for_ready_for_retest"
+    },
+    "task-008C": {
+      "role": "ceshi",
+      "status": "needs_redispatch",
+      "owner_files": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
+      "depends_on": ["task-008A"],
+      "run_id": null,
+      "session_key": null,
+      "commit": null,
+      "next_step": "redispatch_ceshi_prep"
     }
   }
 }

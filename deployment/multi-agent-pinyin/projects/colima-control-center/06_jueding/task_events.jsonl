@@ -21,3 +21,6 @@
 {"ts":"2026-03-10T07:17:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008A"]}
 {"ts":"2026-03-10T07:40:29+08:00","task_id":"task-006B","event":"running"}
 {"ts":"2026-03-10T07:40:35+08:00","task_id":"task-006B","event":"done","commit":"8c572a40"}
+{"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008A","event":"failed_in_verification","run_id":"52f6b6a0-6a64-447a-8723-631cf844b89f","reason":"subagent_failed_400_before_formal_delivery"}
+{"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008C","event":"needs_redispatch","depends_on":["task-008A"],"source_defect":"defect-008A-001"}
+{"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008C"]}
