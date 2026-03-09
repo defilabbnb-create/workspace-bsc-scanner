@@ -25,13 +25,15 @@
 - `ceshi`：测试
 
 ## 配置基线
-当前 worker 默认直接复用之前 A1 容器验证通过的本地模型链路：
-- provider 名：`ollama`
+当前 worker 默认直接复用宿主机 **oMLX / omxl** 的 OpenAI-compatible 链路：
+- provider 名：`omxl`
 - `baseUrl`: `http://host.docker.internal:8000/v1`
 - `apiKey`: `3317`
 - model: `Qwen3.5-122B-A10B-MLX-9bit-finetuned`
 - `authHeader: true`
 - `injectNumCtxForOpenAICompat: false`
+
+说明：宿主机当前本地模型服务基线已收敛为 **omxl-only**；不再把 Ollama / MLX 本地端口当作默认依赖。
 
 ## A1 当前运行策略
 由于容器内 docker client 与宿主机 daemon 存在 API 版本差异，当前 worker 先采用：
