@@ -181,6 +181,74 @@ def inject_styles() -> None:
             padding: .95rem 1rem;
             margin-bottom: 1rem;
         }
+        .status-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: .8rem;
+            margin-bottom: 1rem;
+        }
+        .status-mini {
+            background: linear-gradient(180deg, rgba(15,23,42,.88), rgba(15,23,42,.74));
+            border: 1px solid rgba(96,165,250,.10);
+            border-radius: 18px;
+            padding: .85rem .95rem;
+        }
+        .status-mini-label {
+            color: var(--text-3);
+            font-size: .82rem;
+            margin-bottom: .25rem;
+        }
+        .status-mini-value {
+            color: var(--text-1);
+            font-size: 1.2rem;
+            font-weight: 800;
+            word-break: break-all;
+        }
+        .chat-shell {
+            background: linear-gradient(180deg, rgba(9,15,28,.96), rgba(11,18,32,.86));
+            border: 1px solid rgba(96,165,250,.10);
+            border-radius: 22px;
+            padding: .9rem 1rem;
+            margin-bottom: 1rem;
+        }
+        .chat-head {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:.8rem;
+            margin-bottom:.7rem;
+        }
+        .chat-head-title {
+            font-size:1rem;
+            font-weight:800;
+            color:var(--text-1);
+        }
+        .chat-head-sub {
+            font-size:.84rem;
+            color:var(--text-3);
+        }
+        .session-card {
+            background: rgba(15,23,42,.84);
+            border: 1px solid rgba(148,163,184,.10);
+            border-radius: 16px;
+            padding: .8rem .9rem;
+            margin-bottom: .7rem;
+        }
+        .session-title {
+            color: var(--text-1);
+            font-weight: 700;
+            font-size: .92rem;
+            margin-bottom: .2rem;
+        }
+        .session-sub {
+            color: var(--text-3);
+            font-size: .82rem;
+        }
+        .floating-note {
+            border-left: 3px solid rgba(56,189,248,.8);
+            padding-left: .8rem;
+            margin-bottom: .85rem;
+        }
         .machine-name {
             font-size: 1.05rem;
             font-weight: 800;
@@ -231,6 +299,11 @@ def inject_styles() -> None:
             border-radius: 16px;
             border: 1px solid rgba(148,163,184,.12);
         }
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+        }
+        .stAppDeployButton { display: none !important; }
+        button[kind="header"] { opacity: .15 !important; }
         .page-tip-title {
             font-weight: 800;
             color: var(--text-1);
@@ -392,6 +465,16 @@ def render_status_page() -> None:
     col4.metric("离线", data.get("offline", 0))
     col5.metric("告警机器", fleet.get("alerting", 0))
 
+    st.markdown(
+        f"<div class='status-strip'>"
+        f"<div class='status-mini'><div class='status-mini-label'>主控接口</div><div class='status-mini-value'>{API_BASE}</div></div>"
+        f"<div class='status-mini'><div class='status-mini-label'>当前模式</div><div class='status-mini-value'>三机联调</div></div>"
+        f"<div class='status-mini'><div class='status-mini-label'>共享宿主测试机</div><div class='status-mini-value'>{sum(1 for m in data.get('machines', []) if 'shared-host' in (m.get('tags') or []))}</div></div>"
+        f"<div class='status-mini'><div class='status-mini-label'>最近生成</div><div class='status-mini-value'>{time_ago(data.get('generated_at', ''))}</div></div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
     if not summary.get("error") and summary.get("alerting_machines"):
         st.markdown("### 告警机器")
         for item in summary.get("alerting_machines", []):
@@ -478,9 +561,13 @@ def render_chat_page() -> None:
     agents = safe_get(f"/api/fleet/machines/{machine_id}/agents")
     sessions = safe_get(f"/api/fleet/machines/{machine_id}/agents/{agent_name}/sessions")
 
-    left, middle, right = st.columns([1.05, 1.15, 2.5])
+    left, middle, right = st.columns([1.0, 1.15, 2.7])
     with left:
         panel("目标机器", "这里显示当前所选机器、角色、在线状态与模型信息。")
+        st.markdown(
+            "<div class='chat-shell'><div class='chat-head'><div><div class='chat-head-title'>当前会话目标</div><div class='chat-head-sub'>先选机器，再选会话，最后发送消息</div></div></div>",
+            unsafe_allow_html=True,
+        )
         flags = machine_flags(selected_machine)
         if flags:
             st.warning("该目标属于模拟/共享宿主环境，适合联调，不代表真实独立物理机。")
@@ -500,6 +587,7 @@ def render_chat_page() -> None:
                     f"<span class='pill'>智能体：{agent.get('agent_name')}</span><span class='pill'>模型：{agent.get('model')}</span>",
                     unsafe_allow_html=True,
                 )
+        st.markdown("</div>", unsafe_allow_html=True)
 
     session_items = sessions.get("sessions", []) if not sessions.get("error") else []
     session_map = {item["session_key"]: item for item in session_items}
@@ -510,6 +598,12 @@ def render_chat_page() -> None:
 
     with middle:
         panel("会话列表", "优先读取真实远端会话；如果远端无会话，会自动落到默认会话。")
+        if session_items:
+            meta0 = session_items[0]
+            st.markdown(
+                f"<div class='session-card'><div class='session-title'>当前默认会话</div><div class='session-sub'>{meta0.get('session_key')}</div></div>",
+                unsafe_allow_html=True,
+            )
         if sessions.get("error"):
             st.error(sessions["error"])
         else:
@@ -530,6 +624,10 @@ def render_chat_page() -> None:
 
     with right:
         panel("对话内容", "发送消息后会立即写入目标会话，并自动刷新消息区。")
+        st.markdown(
+            "<div class='floating-note'><div class='page-tip-title'>对话区</div><div class='muted'>这里保留即时消息体验，不再做整页自动刷新。</div></div>",
+            unsafe_allow_html=True,
+        )
         messages = safe_get(f"/api/fleet/sessions/{selected_session}/messages")
         if messages.get("error"):
             st.error(messages["error"])
