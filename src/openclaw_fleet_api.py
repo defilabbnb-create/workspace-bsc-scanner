@@ -23,6 +23,13 @@ from typing import Any
 import requests
 from flask import Flask, jsonify, request
 
+try:
+    import uvicorn
+    from uvicorn.middleware.wsgi import WSGIMiddleware
+except Exception:  # pragma: no cover
+    uvicorn = None
+    WSGIMiddleware = None
+
 APP_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = APP_ROOT / "data"
 CONFIG_DIR = APP_ROOT / "config"
@@ -741,7 +748,15 @@ def fleet_machine_colima_action(machine_id: str, action: str):
     return jsonify(result), status_code
 
 
-def run(host: str = "127.0.0.1", port: int = 8765, debug: bool = False) -> None:
+def run(host: str = "127.0.0.1", port: int = 8765, debug: bool = False, server: str = "auto") -> None:
+    selected = server
+    if selected == "auto":
+        selected = "uvicorn" if uvicorn and WSGIMiddleware else "flask"
+
+    if selected == "uvicorn" and uvicorn and WSGIMiddleware:
+        uvicorn.run(WSGIMiddleware(app), host=host, port=port, log_level="info")
+        return
+
     app.run(host=host, port=port, debug=debug)
 
 
@@ -752,5 +767,6 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--server", default="auto", choices=["auto", "flask", "uvicorn"])
     args = parser.parse_args()
-    run(host=args.host, port=args.port, debug=args.debug)
+    run(host=args.host, port=args.port, debug=args.debug, server=args.server)

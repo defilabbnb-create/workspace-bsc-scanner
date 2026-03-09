@@ -12,11 +12,17 @@
 - `flask`
 - `requests`
 
+服务器模式：
+- `OPENCLAW_FLEET_SERVER=auto`：优先 `uvicorn`，否则回退 `flask`
+- `OPENCLAW_FLEET_SERVER=uvicorn`
+- `OPENCLAW_FLEET_SERVER=flask`
+
 当前环境已确认：
 - `./venv/bin/python` **没有 Flask**
 - 系统 `python3` **有 Flask 3.1.3**
+- 系统 `python3` **有 uvicorn**
 
-所以默认会自动回退到系统 `python3`。
+所以默认会自动回退到系统 `python3`，并优先使用 `uvicorn`。
 
 ### Console
 `bash scripts/run_openclaw_fleet_console.sh` 会按顺序尝试：
@@ -33,10 +39,11 @@ bash scripts/run_openclaw_fleet_api.sh
 - `OPENCLAW_FLEET_HOST`，默认 `127.0.0.1`
 - `OPENCLAW_FLEET_PORT`，默认 `8765`
 - `OPENCLAW_FLEET_PYTHON`，可显式指定 Python 解释器
+- `OPENCLAW_FLEET_SERVER`，默认 `auto`
 
 也可直接运行：
 ```bash
-python3 -m src.openclaw_fleet_api --host 127.0.0.1 --port 8765
+python3 -m src.openclaw_fleet_api --host 127.0.0.1 --port 8765 --server auto
 ```
 
 ## Console 启动

@@ -3,6 +3,7 @@ set -euo pipefail
 cd /Users/v188/workspace-bsc-scanner
 HOST="${OPENCLAW_FLEET_HOST:-127.0.0.1}"
 PORT="${OPENCLAW_FLEET_PORT:-8765}"
+SERVER="${OPENCLAW_FLEET_SERVER:-auto}"
 
 pick_python() {
   local candidates=()
@@ -32,5 +33,5 @@ PYTHON_BIN="$(pick_python)" || {
   exit 1
 }
 
-echo "[fleet-api] using python: $PYTHON_BIN"
-exec "$PYTHON_BIN" -m src.openclaw_fleet_api --host "$HOST" --port "$PORT"
+echo "[fleet-api] using python: $PYTHON_BIN server=$SERVER"
+exec "$PYTHON_BIN" -m src.openclaw_fleet_api --host "$HOST" --port "$PORT" --server "$SERVER"
