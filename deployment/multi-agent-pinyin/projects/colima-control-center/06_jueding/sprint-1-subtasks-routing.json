@@ -1,0 +1,110 @@
+{
+  "source": "chanpin-sprint-1-subtasks",
+  "execution_mode": "parallel-by-deps",
+  "dispatch_order": [
+    "houduan",
+    "houduan",
+    "qianduan",
+    "qianduan",
+    "ceshi",
+    "ceshi"
+  ],
+  "parallel_groups": [
+    ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A"],
+    ["task-008B"]
+  ],
+  "tasks": [
+    {
+      "task_id": "task-006A",
+      "role": "houduan",
+      "objective": "在 system_probe.py 内补齐 alerts 聚合逻辑，定义健康分级与错误分类来源。",
+      "deps": [],
+      "input_artifacts": [
+        "02_houduan/system_probe.py",
+        "02_houduan/status_schema.md",
+        "04_ceshi/test-report.md"
+      ],
+      "output_artifacts": [
+        "02_houduan/system_probe.py",
+        "02_houduan/alerts_rules.md",
+        "02_houduan/task-006A-report.md"
+      ]
+    },
+    {
+      "task_id": "task-006B",
+      "role": "houduan",
+      "objective": "在 control_api.py 内补齐 overview/health 稳定返回策略、控制接口错误降级与 cache/refresh 闭环。",
+      "deps": [],
+      "input_artifacts": [
+        "02_houduan/control_api.py",
+        "02_houduan/status_schema.md",
+        "02_houduan/system_probe.py"
+      ],
+      "output_artifacts": [
+        "02_houduan/control_api.py",
+        "02_houduan/task-006B-report.md"
+      ]
+    },
+    {
+      "task_id": "task-007A",
+      "role": "qianduan",
+      "objective": "完成 Dashboard 的 alerts 卡片、异常高亮、联调态提示。",
+      "deps": [],
+      "input_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/components.md",
+        "02_houduan/status_schema.md"
+      ],
+      "output_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/task-007A-report.md"
+      ]
+    },
+    {
+      "task_id": "task-007B",
+      "role": "qianduan",
+      "objective": "完成 Containers / Logs 侧的空态、错误态、日志抽屉与动作反馈优化。",
+      "deps": [],
+      "input_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/components.md",
+        "02_houduan/status_schema.md"
+      ],
+      "output_artifacts": [
+        "03_qianduan/index.html",
+        "03_qianduan/components.md",
+        "03_qianduan/task-007B-report.md"
+      ]
+    },
+    {
+      "task_id": "task-008A",
+      "role": "ceshi",
+      "objective": "提前准备接口验收清单，覆盖 alerts / health / logs / acceptance / control action。",
+      "deps": [],
+      "input_artifacts": [
+        "04_ceshi/test-plan.md",
+        "02_houduan/status_schema.md",
+        "06_jueding/sprint-1-practical-plan.md"
+      ],
+      "output_artifacts": [
+        "04_ceshi/test-plan.md",
+        "07_shigu/task-008A-ceshi-prep-report.md"
+      ]
+    },
+    {
+      "task_id": "task-008B",
+      "role": "ceshi",
+      "objective": "在后端/前端子任务完成后执行浏览器级联调验收，给出 V1 演示版结论。",
+      "deps": ["task-006A", "task-006B", "task-007A", "task-007B", "task-008A"],
+      "input_artifacts": [
+        "02_houduan/*",
+        "03_qianduan/*",
+        "04_ceshi/test-plan.md"
+      ],
+      "output_artifacts": [
+        "04_ceshi/test-report.md",
+        "07_shigu/task-008-ceshi-report.md"
+      ]
+    }
+  ]
+}
