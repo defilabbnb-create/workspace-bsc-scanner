@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
   "version": 3,
-  "updated_at": "2026-03-10T07:40:29+08:00",
+  "updated_at": "2026-03-10T07:40:35+08:00",
   "workflow": {
     "phase": "sprint-1-dispatch-protocol",
     "state": "running",
@@ -21,13 +21,13 @@
     },
     "task-006B": {
       "role": "houduan",
-      "status": "running",
+      "status": "done",
       "owner_files": ["02_houduan/control_api.py"],
       "depends_on": [],
       "run_id": "fbade912-871f-4d8e-abfb-b4cb43b2715a",
       "session_key": "agent:main:subagent:34085112-c4cf-4dc8-9eed-708927d6af9f",
-      "commit": null,
-      "next_step": "execute_code_changes"
+      "commit": "8c572a40",
+      "next_step": "wait_for_task_008B"
     },
     "task-007A": {
       "role": "qianduan",

@@ -20,3 +20,4 @@
 {"ts":"2026-03-10T07:36:00+08:00","task_id":"task-008A","event":"redispatched","run_id":"52f6b6a0-6a64-447a-8723-631cf844b89f","session_key":"agent:main:subagent:e9608f62-64ab-48e5-a48c-910d09556e93","mode":"run_with_file_ack"}
 {"ts":"2026-03-10T07:17:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008A"]}
 {"ts":"2026-03-10T07:40:29+08:00","task_id":"task-006B","event":"running"}
+{"ts":"2026-03-10T07:40:35+08:00","task_id":"task-006B","event":"done","commit":"8c572a40"}
