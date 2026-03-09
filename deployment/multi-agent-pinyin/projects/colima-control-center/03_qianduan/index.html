@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colima Control Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <style>
+      body { background: #0b1020; color: #e6edf7; }
+      .panel { background: #121a2b; border: 1px solid #22314a; }
+      .panel-elevated { background: #182235; border: 1px solid #314766; }
+      .status-success { color: #22c55e; }
+      .status-warning { color: #f59e0b; }
+      .status-error { color: #ef4444; }
+      .status-unknown { color: #64748b; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="min-h-screen">
+      <header class="border-b border-slate-800 bg-slate-950/60 backdrop-blur">
+        <div class="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-semibold">Colima Control Center</h1>
+            <p class="text-sm text-slate-400">colima / omxl-only / local</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button @click="refreshAll" class="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-400">Refresh All</button>
+            <button @click="runAcceptance" class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-400">Run Acceptance</button>
+            <label class="flex items-center gap-2 text-sm text-slate-300">
+              <input type="checkbox" v-model="autoRefresh" /> Auto Refresh
+            </label>
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-7xl px-6 py-6 space-y-6">
+        <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div v-for="card in overviewCards" :key="card.title" class="panel rounded-2xl p-5 shadow-lg">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-sm text-slate-400">{{ card.title }}</p>
+                <p class="mt-2 text-2xl font-semibold">{{ card.value }}</p>
+              </div>
+              <span class="text-sm font-medium" :class="statusClass(card.status)">{{ card.status }}</span>
+            </div>
+            <p class="mt-3 text-sm text-slate-400">{{ card.message }}</p>
+          </div>
+        </section>
+
+        <section class="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+          <div class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">资源与异常趋势</h2>
+              <span class="text-xs text-slate-500">最近刷新：{{ lastUpdatedLabel }}</span>
+            </div>
+            <div id="trendChart" class="h-80 w-full"></div>
+          </div>
+
+          <div class="panel rounded-2xl p-5 shadow-lg space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-semibold">快捷操作</h2>
+              <span class="text-xs text-slate-500">低风险动作</span>
+            </div>
+            <button @click="refreshAll" class="w-full rounded-xl bg-slate-800 px-4 py-3 text-left hover:bg-slate-700">刷新全部状态</button>
+            <button @click="loadContainers" class="w-full rounded-xl bg-slate-800 px-4 py-3 text-left hover:bg-slate-700">打开容器视图数据</button>
+            <button @click="runAcceptance" class="w-full rounded-xl bg-slate-800 px-4 py-3 text-left hover:bg-slate-700">执行 Acceptance</button>
+            <div class="panel-elevated rounded-xl p-4">
+              <p class="text-sm text-slate-300">目标：让用户一眼看到健康、异常、动作，不再反复回终端。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+          <div class="panel rounded-2xl p-5 shadow-lg">
+            <div class="mb-4 flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Containers</h2>
+              <span class="text-sm text-slate-400">{{ containerSummary }}</span>
+            </div>
+            <div class="space-y-3">
+              <div v-for="item in containers" :key="item.ID || item.Names || item.Image" class="panel-elevated rounded-xl p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p class="font-medium">{{ item.Names || 'unknown-container' }}</p>
+                  <p class="text-sm text-slate-400">{{ item.Image || 'unknown-image' }}</p>
+                  <p class="mt-1 text-xs text-slate-500">{{ item.Status || 'unknown-status' }}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button @click="containerAction('start', item.Names)" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs">Start</button>
+                  <button @click="containerAction('stop', item.Names)" class="rounded-lg bg-rose-600 px-3 py-2 text-xs">Stop</button>
+                  <button @click="containerAction('restart', item.Names)" class="rounded-lg bg-amber-500 px-3 py-2 text-xs text-slate-900">Restart</button>
+                </div>
+              </div>
+              <div v-if="!containers.length" class="rounded-xl border border-dashed border-slate-700 p-6 text-sm text-slate-500">暂无容器数据</div>
+            </div>
+          </div>
+
+          <div class="panel rounded-2xl p-5 shadow-lg">
+            <h2 class="text-lg font-semibold">Health / Logs</h2>
+            <div class="mt-4 space-y-3 text-sm">
+              <div class="panel-elevated rounded-xl p-4">
+                <p class="text-slate-400">Acceptance</p>
+                <p class="mt-1">{{ acceptanceMessage }}</p>
+              </div>
+              <div class="panel-elevated rounded-xl p-4">
+                <p class="text-slate-400">Action Feedback</p>
+                <pre class="mt-2 whitespace-pre-wrap text-xs text-slate-300">{{ actionFeedback }}</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const { createApp } = Vue;
+
+      createApp({
+        data() {
+          return {
+            autoRefresh: false,
+            timer: null,
+            overview: null,
+            containers: [],
+            acceptanceMessage: '尚未执行',
+            actionFeedback: '等待操作...',
+            lastUpdatedLabel: '-',
+            chart: null,
+          };
+        },
+        computed: {
+          overviewCards() {
+            const data = this.overview?.data || {};
+            return [
+              this.makeCard('Colima Status', data.colima),
+              this.makeCard('Docker Context', data.docker_context),
+              this.makeCard('omxl Health', data.omxl),
+              this.makeCard('Worker Health', data.containers),
+              this.makeCard('Acceptance Result', data.acceptance),
+              this.makeCard('Alerts Summary', { status: 'unknown', message: '待接入 alerts', data: { raw: 'TODO' } }),
+            ];
+          },
+          containerSummary() {
+            return `${this.containers.length} items`;
+          },
+        },
+        mounted() {
+          this.refreshAll();
+          this.initChart();
+        },
+        watch: {
+          autoRefresh(enabled) {
+            if (enabled) {
+              this.timer = setInterval(this.refreshAll, 5000);
+            } else if (this.timer) {
+              clearInterval(this.timer);
+              this.timer = null;
+            }
+          },
+        },
+        beforeUnmount() {
+          if (this.timer) clearInterval(this.timer);
+        },
+        methods: {
+          statusClass(status) {
+            return {
+              healthy: 'status-success',
+              success: 'status-success',
+              warning: 'status-warning',
+              error: 'status-error',
+              unknown: 'status-unknown',
+              running: 'status-success',
+            }[status] || 'status-unknown';
+          },
+          makeCard(title, block) {
+            return {
+              title,
+              value: block?.data?.total ?? block?.data?.context ?? block?.status ?? '--',
+              status: block?.status || 'unknown',
+              message: block?.message || '暂无数据',
+            };
+          },
+          async fetchJson(url, options = {}) {
+            const res = await fetch(url, options);
+            return await res.json();
+          },
+          async refreshAll() {
+            try {
+              const [overview, containers] = await Promise.all([
+                this.fetchJson('/api/status/overview'),
+                this.fetchJson('/api/status/containers'),
+              ]);
+              this.overview = overview;
+              this.containers = containers?.data?.items || [];
+              this.lastUpdatedLabel = new Date().toLocaleTimeString();
+              this.updateChart();
+            } catch (error) {
+              this.actionFeedback = `refresh failed: ${error.message}`;
+            }
+          },
+          async loadContainers() {
+            await this.refreshAll();
+          },
+          async runAcceptance() {
+            try {
+              const result = await this.fetchJson('/api/control/acceptance/run', { method: 'POST' });
+              this.acceptanceMessage = result.message || 'completed';
+              this.actionFeedback = JSON.stringify(result, null, 2);
+            } catch (error) {
+              this.actionFeedback = `acceptance failed: ${error.message}`;
+            }
+          },
+          async containerAction(action, name) {
+            try {
+              const result = await this.fetchJson(`/api/control/container/${action}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name }),
+              });
+              this.actionFeedback = JSON.stringify(result, null, 2);
+              await this.refreshAll();
+            } catch (error) {
+              this.actionFeedback = `${action} ${name} failed: ${error.message}`;
+            }
+          },
+          initChart() {
+            this.chart = echarts.init(document.getElementById('trendChart'));
+            this.updateChart();
+          },
+          updateChart() {
+            if (!this.chart) return;
+            const total = this.containers.length;
+            const running = this.containers.filter(item => (item.Status || '').includes('Up')).length;
+            const exited = this.containers.filter(item => (item.Status || '').includes('Exited')).length;
+            this.chart.setOption({
+              backgroundColor: 'transparent',
+              tooltip: { trigger: 'axis' },
+              xAxis: { type: 'category', data: ['Total', 'Running', 'Exited'], axisLabel: { color: '#9fb0c7' } },
+              yAxis: { type: 'value', axisLabel: { color: '#9fb0c7' } },
+              series: [{
+                type: 'bar',
+                data: [total, running, exited],
+                itemStyle: { color: '#60A5FA', borderRadius: [8, 8, 0, 0] },
+              }],
+              grid: { left: 40, right: 20, top: 30, bottom: 30 },
+            });
+          },
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

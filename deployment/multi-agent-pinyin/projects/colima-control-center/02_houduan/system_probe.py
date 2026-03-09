@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import json
+import shlex
+import subprocess
+import time
+from dataclasses import dataclass
+from typing import Any
+
+CACHE_TTL_SECONDS = 5
+
+
+@dataclass
+class ProbeResult:
+    status: str
+    message: str
+    updated_at: int
+    data: dict[str, Any]
+    command: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "message": self.message,
+            "updated_at": self.updated_at,
+            "command": self.command,
+            "data": self.data,
+        }
+
+
+_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def _run(command: list[str], timeout: int = 8) -> tuple[bool, str, str]:
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return completed.returncode == 0, completed.stdout.strip(), completed.stderr.strip()
+    except Exception as exc:
+        return False, "", str(exc)
+
+
+def _cached(key: str, builder) -> dict[str, Any]:
+    now = time.time()
+    cached = _CACHE.get(key)
+    if cached and now - cached[0] < CACHE_TTL_SECONDS:
+        return cached[1]
+    value = builder()
+    _CACHE[key] = (now, value)
+    return value
+
+
+def _probe_colima() -> dict[str, Any]:
+    cmd = ["colima", "status"]
+    ok, stdout, stderr = _run(cmd)
+    status = "running" if ok else "error"
+    message = stdout or stderr or "colima status unavailable"
+    return ProbeResult(
+        status=status,
+        message=message,
+        updated_at=int(time.time()),
+        command=shlex.join(cmd),
+        data={"raw": stdout},
+    ).to_dict()
+
+
+def _probe_docker_context() -> dict[str, Any]:
+    cmd = ["docker", "context", "show"]
+    ok, stdout, stderr = _run(cmd)
+    return ProbeResult(
+        status="healthy" if ok else "error",
+        message=stdout or stderr or "docker context unavailable",
+        updated_at=int(time.time()),
+        command=shlex.join(cmd),
+        data={"context": stdout or "unknown"},
+    ).to_dict()
+
+
+def _probe_containers() -> dict[str, Any]:
+    cmd = [
+        "docker",
+        "ps",
+        "-a",
+        "--format",
+        "{{json .}}",
+    ]
+    ok, stdout, stderr = _run(cmd)
+    containers: list[dict[str, Any]] = []
+    if ok and stdout:
+        for line in stdout.splitlines():
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                item = {"raw": line}
+            containers.append(item)
+    return ProbeResult(
+        status="healthy" if ok else "error",
+        message=f"{len(containers)} containers" if ok else (stderr or "container listing failed"),
+        updated_at=int(time.time()),
+        command=shlex.join(cmd),
+        data={
+            "items": containers,
+            "total": len(containers),
+            "running": sum(1 for item in containers if "Up" in str(item.get("Status", ""))),
+            "exited": sum(1 for item in containers if "Exited" in str(item.get("Status", ""))),
+        },
+    ).to_dict()
+
+
+def _probe_storage() -> dict[str, Any]:
+    cmd = ["docker", "system", "df", "--format", "json"]
+    ok, stdout, stderr = _run(cmd)
+    data: dict[str, Any] = {"raw": stdout}
+    if ok and stdout:
+        try:
+            data = json.loads(stdout)
+        except json.JSONDecodeError:
+            data = {"raw": stdout}
+    return ProbeResult(
+        status="healthy" if ok else "error",
+        message="storage summary ready" if ok else (stderr or "storage summary unavailable"),
+        updated_at=int(time.time()),
+        command=shlex.join(cmd),
+        data=data,
+    ).to_dict()
+
+
+def _probe_network() -> dict[str, Any]:
+    cmd = ["docker", "network", "ls", "--format", "{{json .}}"]
+    ok, stdout, stderr = _run(cmd)
+    items: list[dict[str, Any]] = []
+    if ok and stdout:
+        for line in stdout.splitlines():
+            try:
+                items.append(json.loads(line))
+            except json.JSONDecodeError:
+                items.append({"raw": line})
+    return ProbeResult(
+        status="healthy" if ok else "error",
+        message=f"{len(items)} networks" if ok else (stderr or "network listing unavailable"),
+        updated_at=int(time.time()),
+        command=shlex.join(cmd),
+        data={"items": items},
+    ).to_dict()
+
+
+def _probe_omxl() -> dict[str, Any]:
+    return ProbeResult(
+        status="unknown",
+        message="TODO: connect to omxl /v1/models probe",
+        updated_at=int(time.time()),
+        data={"base_url": "http://127.0.0.1:8000/v1/models"},
+    ).to_dict()
+
+
+def _probe_acceptance() -> dict[str, Any]:
+    return ProbeResult(
+        status="unknown",
+        message="TODO: wire acceptance script execution",
+        updated_at=int(time.time()),
+        data={"command": "bash deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh accept"},
+    ).to_dict()
+
+
+def get_overview_status() -> dict[str, Any]:
+    return _cached(
+        "overview",
+        lambda: {
+            "status": "healthy",
+            "message": "overview aggregated",
+            "updated_at": int(time.time()),
+            "data": {
+                "colima": _probe_colima(),
+                "docker_context": _probe_docker_context(),
+                "containers": _probe_containers(),
+                "omxl": _probe_omxl(),
+                "acceptance": _probe_acceptance(),
+            },
+        },
+    )
+
+
+def get_containers_status() -> dict[str, Any]:
+    return _cached("containers", _probe_containers)
+
+
+def get_storage_status() -> dict[str, Any]:
+    return _cached("storage", _probe_storage)
+
+
+def get_network_status() -> dict[str, Any]:
+    return _cached("network", _probe_network)
+
+
+def get_health_status() -> dict[str, Any]:
+    return _cached(
+        "health",
+        lambda: {
+            "status": "healthy",
+            "message": "health aggregated",
+            "updated_at": int(time.time()),
+            "data": {
+                "colima": _probe_colima(),
+                "docker_context": _probe_docker_context(),
+                "omxl": _probe_omxl(),
+                "acceptance": _probe_acceptance(),
+            },
+        },
+    )
+
+
+def clear_cache() -> dict[str, Any]:
+    _CACHE.clear()
+    return {
+        "status": "success",
+        "message": "cache cleared",
+        "updated_at": int(time.time()),
+        "data": {},
+    }
