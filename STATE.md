@@ -1,7 +1,7 @@
 # STATE.md
 
 ## 当前主线
-P0 主线：A1 测试机 OpenClaw 与本机 122B 本地模型兼容性收口，并沉淀为后续多机部署模板。
+P0 主线：multi-agent-pinyin 并行 manifest 调度闭环收口，清理 demo 漂移产物并做精准提交。
 
 ## 当前状态
 - 已确认 A1 测试机为容器 `openclaw-test`
@@ -22,16 +22,27 @@ P0 主线：A1 测试机 OpenClaw 与本机 122B 本地模型兼容性收口，�
 - 已修复 A1 workspace 根：外层容器显式挂载宿主工作区 `/Users/v188/workspace-bsc-scanner`，并让 agent 默认 workspace 指向同一路径
 - 已重新创建 sandbox 并验证新挂载：`/Users/v188/workspace-bscanner -> /workspace`（RW）
 - 已完成最终闭环验证：`host_workspace_probe_2.txt` 已真实落盘到宿主工作区，并成功 read-back，返回 `HOST-WORKSPACE-PASS-2`
+- `deployment/multi-agent-pinyin` 已完成并行 manifest 主链：全 worker session-reset、`tasks[] + deps + parallel_groups`、`houduan + qianduan` 并行、`ceshi` 后置验收
+- `bash deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh demo` 已通过
+- `bash deployment/multi-agent-pinyin/scripts/demo_accept.sh` 已通过，结果：`[acceptance] demo-project minimum loop PASS`
+- 已提交主链改造：`a86bdbff feat: add parallel manifest demo flow`
 
 ## 当前 blocker
-- A1 + 122B 主线已基本收口，当前不再有基础链路 blocker
-- 剩余工作转为模板沉淀、记录归档、以及后续多机部署复用
+- 主链已打通，无功能 blocker
+- 剩余为 demo 漂移产物收口：异常目录 `deployment/multi-agent-pinyin/projects/demo-project/01_shezi/` 与 rerun 产物修改需要决定是否纳入版本控制
 
 ## 下一步
-1. 将当前 A1 成功参数固化为可复用模板（provider / sandbox / workspace / docker 基线）
-2. 把关键结论补充回 `memory/2026-03-09.md`
-3. 仅提交本轮连续性文件，避免脏仓库误提交
+1. 删除异常目录 `01_shezi/`
+2. 复核 rerun 产物是否保留
+3. 仅提交本轮收口相关文件，避免脏仓库误提交
 
 ## 本轮只应关注文件
 - `STATE.md`
-- `memory/2026-03-09.md`
+- `deployment/multi-agent-pinyin/projects/demo-project/01_shezi/`
+- `deployment/multi-agent-pinyin/projects/demo-project/01_sheji/login-flow.md`
+- `deployment/multi-agent-pinyin/projects/demo-project/02_houduan/login_api.py`
+- `deployment/multi-agent-pinyin/projects/demo-project/02_houduan/task-001-report.md`
+- `deployment/multi-agent-pinyin/projects/demo-project/03_qianduan/login_page.html`
+- `deployment/multi-agent-pinyin/projects/demo-project/03_qianduan/task-001-report.md`
+- `deployment/multi-agent-pinyin/projects/demo-project/04_ceshi/task-001-test-report.md`
+- `deployment/multi-agent-pinyin/projects/demo-project/06_jueding/task-001-plan.md`
