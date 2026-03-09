@@ -16,6 +16,7 @@ import os
 import platform
 import socket
 import subprocess
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +40,7 @@ LOCAL_MACHINE_ID = os.getenv("OPENCLAW_FLEET_MACHINE_ID", "local-main")
 STATE_FILE = Path(os.getenv("OPENCLAW_FLEET_STATE_FILE", DATA_DIR / f"openclaw_fleet_state_{LOCAL_MACHINE_ID}.json"))
 MACHINES_FILE = Path(os.getenv("OPENCLAW_FLEET_MACHINES_FILE", CONFIG_DIR / "openclaw_fleet_machines.json"))
 MACHINES_EXAMPLE_FILE = CONFIG_DIR / "openclaw_fleet_machines.example.json"
+MACHINE_CACHE_TTL = int(os.getenv("OPENCLAW_FLEET_MACHINE_CACHE_TTL", "8"))
 LOCAL_MACHINE_NAME = os.getenv("OPENCLAW_FLEET_MACHINE_NAME", socket.gethostname())
 LOCAL_MACHINE_ROLE = os.getenv("OPENCLAW_FLEET_MACHINE_ROLE", "host")
 LOCAL_MACHINE_OWNER = os.getenv("OPENCLAW_FLEET_MACHINE_OWNER", "local")
@@ -175,6 +177,15 @@ class LocalFleetRepository:
         code, _, _ = self._run_cmd(["docker", "version"], timeout=8)
         return code == 0
 
+    def _docker_ok_cached(self) -> bool:
+        cache_ts = getattr(self, "_docker_ok_cache_ts", 0.0)
+        cache_val = getattr(self, "_docker_ok_cache", None)
+        if cache_val is None or (time.time() - cache_ts > MACHINE_CACHE_TTL):
+            cache_val = self._docker_ok()
+            self._docker_ok_cache = cache_val
+            self._docker_ok_cache_ts = time.time()
+        return cache_val
+
     def _extract_version_hint(self, status_text: str) -> str:
         for line in status_text.splitlines():
             if "Gateway" in line and "app" in line:
@@ -187,10 +198,16 @@ class LocalFleetRepository:
         now = self._now()
         state = self._read_state()
         sessions = state.get("sessions", [])
-        status_text = self._run_openclaw_status()
+        status_text = getattr(self, "_status_text_cache", None)
+        status_cache_ts = getattr(self, "_status_text_cache_ts", 0.0)
+        if not status_text or (time.time() - status_cache_ts > MACHINE_CACHE_TTL):
+            status_text = self._run_openclaw_status()
+            self._status_text_cache = status_text
+            self._status_text_cache_ts = time.time()
         gateway_ok = self._detect_flag(status_text, ["reachable", "Gateway reachable"])
         node_running = self._detect_flag(status_text, ["Node service", "running"])
         critical, warn, info = self._parse_security_counts(status_text)
+        docker_ok = self._docker_ok_cached()
         last_error = ""
         error_layer = ""
         if critical > 0:
@@ -231,9 +248,9 @@ class LocalFleetRepository:
             },
             sandbox={
                 "enabled": LOCAL_SANDBOX_ENABLED,
-                "status": "ok" if self._docker_ok() else "docker_missing",
+                "status": "ok" if docker_ok else "docker_missing",
                 "workspace_access": "rw",
-                "docker_status": "ok" if self._docker_ok() else "missing",
+                "docker_status": "ok" if docker_ok else "missing",
             },
             sessions={
                 "active_count": len(sessions),
@@ -258,6 +275,9 @@ class LocalFleetRepository:
         machine_id = config.get("machine_id", "unknown")
         if not api_base:
             return None
+        cached = self._cached_remote_machine(machine_id)
+        if cached is not None:
+            return cached
         try:
             machine_resp = http_get(f"{api_base}/api/fleet/machines/{machine_id}", timeout=3)
             if machine_resp.status_code == 200:
@@ -272,11 +292,26 @@ class LocalFleetRepository:
                 data["gateway"].setdefault("url", config.get("gateway_url", ""))
                 data["gateway"].setdefault("dashboard_url", config.get("dashboard_url", ""))
                 data["provider"].setdefault("base_url", api_base)
+                self._store_remote_machine_cache(machine_id, data)
                 return data
         except Exception as exc:
             print(f"[fleet-api] remote machine fetch failed machine={machine_id} api={api_base} err={exc}")
             return None
         return None
+
+    def _cached_remote_machine(self, machine_id: str) -> dict[str, Any] | None:
+        cache = getattr(self, "_remote_machine_cache", {})
+        item = cache.get(machine_id)
+        if not item:
+            return None
+        if time.time() - item.get("ts", 0) > MACHINE_CACHE_TTL:
+            return None
+        return item.get("data")
+
+    def _store_remote_machine_cache(self, machine_id: str, data: dict[str, Any]) -> None:
+        cache = getattr(self, "_remote_machine_cache", {})
+        cache[machine_id] = {"ts": time.time(), "data": data}
+        self._remote_machine_cache = cache
 
     def _build_remote_stub(self, config: dict[str, Any]) -> dict[str, Any]:
         now = self._now()
@@ -336,12 +371,15 @@ class LocalFleetRepository:
         )
 
     def list_machines(self) -> dict[str, Any]:
-        machines = [asdict(self._build_local_machine())]
-        for config in self._load_machine_configs():
-            if config.get("machine_id") == LOCAL_MACHINE_ID:
-                continue
+        configs = self._load_machine_configs()
+        local_machine = asdict(self._build_local_machine())
+        machines = [local_machine]
+        remote_configs = [cfg for cfg in configs if cfg.get("machine_id") != LOCAL_MACHINE_ID]
+        remote_results: list[dict[str, Any]] = []
+        for config in remote_configs:
             remote_machine = self._fetch_remote_machine(config)
-            machines.append(remote_machine or self._build_remote_stub(config))
+            remote_results.append(remote_machine or self._build_remote_stub(config))
+        machines.extend(remote_results)
 
         online = sum(1 for machine in machines if machine["online_status"] == "online")
         degraded = sum(1 for machine in machines if machine["online_status"] in {"degraded", "unknown"})

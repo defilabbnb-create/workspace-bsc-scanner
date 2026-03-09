@@ -235,11 +235,16 @@ def panel(title: str, desc: str = "") -> None:
     )
 
 
+@st.cache_data(ttl=8, show_spinner=False)
+def cached_get(path: str) -> dict:
+    response = HTTP.get(f"{API_BASE}{path}", timeout=6)
+    response.raise_for_status()
+    return response.json()
+
+
 def safe_get(path: str) -> dict:
     try:
-        response = HTTP.get(f"{API_BASE}{path}", timeout=6)
-        response.raise_for_status()
-        return response.json()
+        return cached_get(path)
     except Exception as exc:
         return {"error": str(exc)}
 
@@ -510,6 +515,7 @@ def render_chat_page() -> None:
                 st.error(result["error"])
             else:
                 st.success(f"发送成功｜模式：{zh(result.get('mode', 'unknown'))}")
+                cached_get.clear()
                 st.rerun()
 
 
@@ -585,6 +591,7 @@ with st.sidebar:
     st.caption(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if st.button("立即刷新", use_container_width=True):
         st.session_state["fleet_last_refresh_ts"] = time.time()
+        cached_get.clear()
         st.rerun()
 
 if page == PAGE_STATUS:
