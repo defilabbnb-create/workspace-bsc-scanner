@@ -34,11 +34,11 @@ except Exception:  # pragma: no cover
 APP_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("OPENCLAW_FLEET_DATA_DIR", APP_ROOT / "data"))
 CONFIG_DIR = Path(os.getenv("OPENCLAW_FLEET_CONFIG_DIR", APP_ROOT / "config"))
-STATE_FILE = Path(os.getenv("OPENCLAW_FLEET_STATE_FILE", DATA_DIR / "openclaw_fleet_state.json"))
-MACHINES_FILE = Path(os.getenv("OPENCLAW_FLEET_MACHINES_FILE", CONFIG_DIR / "openclaw_fleet_machines.json"))
-MACHINES_EXAMPLE_FILE = CONFIG_DIR / "openclaw_fleet_machines.example.json"
 DEFAULT_AGENT = "main"
 LOCAL_MACHINE_ID = os.getenv("OPENCLAW_FLEET_MACHINE_ID", "local-main")
+STATE_FILE = Path(os.getenv("OPENCLAW_FLEET_STATE_FILE", DATA_DIR / f"openclaw_fleet_state_{LOCAL_MACHINE_ID}.json"))
+MACHINES_FILE = Path(os.getenv("OPENCLAW_FLEET_MACHINES_FILE", CONFIG_DIR / "openclaw_fleet_machines.json"))
+MACHINES_EXAMPLE_FILE = CONFIG_DIR / "openclaw_fleet_machines.example.json"
 LOCAL_MACHINE_NAME = os.getenv("OPENCLAW_FLEET_MACHINE_NAME", socket.gethostname())
 LOCAL_MACHINE_ROLE = os.getenv("OPENCLAW_FLEET_MACHINE_ROLE", "host")
 LOCAL_MACHINE_OWNER = os.getenv("OPENCLAW_FLEET_MACHINE_OWNER", "local")
@@ -557,7 +557,8 @@ class LocalFleetRepository:
                     }
                 )
                 self._write_state(state)
-                return {"status": "accepted", "session_key": session_key, "mode": "local"}
+                mode = "local" if session.get("machine_id") == LOCAL_MACHINE_ID and LOCAL_MACHINE_ID == "local-main" else "remote-forward"
+                return {"status": "accepted", "session_key": session_key, "mode": mode}
 
         parts = session_key.split(":")
         if len(parts) >= 3:
@@ -573,13 +574,14 @@ class LocalFleetRepository:
                         "message_preview": content[:80],
                         "status": "active",
                         "messages": [
+                            {"role": "system", "content": "OpenClaw Fleet local session initialized.", "time": now},
                             {"role": "user", "content": content, "time": now},
                             {"role": "assistant", "content": f"[local-fleet-echo] 已接收消息：{content}", "time": now},
                         ],
                     }
                 )
                 self._write_state(state)
-                return {"status": "accepted", "session_key": session_key, "mode": "local"}
+                return {"status": "accepted", "session_key": session_key, "mode": "remote-forward"}
             machine = self.get_machine(machine_id)
             api_base = ((machine or {}).get("provider", {}).get("base_url") or "").rstrip("/")
             if api_base.startswith("http"):
