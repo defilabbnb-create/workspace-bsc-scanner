@@ -1,0 +1,101 @@
+# Team Playbook - Colima Control Center
+
+## 团队目标
+让 `chanpin / houduan / qianduan / ceshi` 不是各干各的，而是形成稳定可复验的团队闭环。
+
+## 标准主链路
+1. `chanpin` 拆任务并定义 owner scope
+2. 执行角色 ACK 接单
+3. 执行角色进入 running
+4. 执行角色提交产物 + 验证 + commit
+5. `ceshi` 验收
+6. 通过则 `verified`
+7. 失败则缺陷回流，由 `chanpin` 再派单
+
+## 失败回流链路
+1. `ceshi` 发现问题
+2. 产出结构化 defect
+3. `chanpin` 判定 owner_role
+4. 生成 repair task
+5. repair task 完成后回到 `ready_for_retest`
+6. `ceshi` 再次复验
+
+## repair task 命名
+- 后端修复：`task-006C`, `task-006D`...
+- 前端修复：`task-007C`, `task-007D`...
+- 测试复验：`task-008C`, `task-008D`...
+
+## 何时并行
+允许并行：
+- owner scope 完全分离
+- 共享文件已按区块切分
+- 契约已经冻结
+
+禁止并行：
+- 同一核心文件双写
+- 接口契约未稳定时前后端同时扩字段
+- 测试任务和修复任务同时修改同一测试报告
+
+## `ceshi` 缺陷分诊模板
+必须至少包含：
+- failure summary
+- severity（P0/P1/P2）
+- repro steps
+- impacted scope
+- owner suggestion
+- release blocking or not
+- recommended redispatch task
+
+## `chanpin` 再派单规则
+收到缺陷后必须回答 4 个问题：
+1. 是后端问题、前端问题，还是需求/协议问题？
+2. 是否阻断当前里程碑？
+3. 是否需要新 repair task？
+4. 修完后由谁复验？
+
+## 升级规则
+### 直接 blocker
+以下情况直接 blocker：
+- 核心接口不可用
+- 健康总览失真
+- 控制动作高风险误触发
+- acceptance 无法稳定执行
+- 关键日志不可读
+
+### 允许带病推进
+以下情况可记风险继续：
+- 文案不统一
+- 非核心视觉瑕疵
+- 非阻断性提示不足
+- 可恢复的空态表现问题
+
+## 交付模板
+### 执行角色交付
+- changed_files
+- validation_commands
+- validation_result
+- commit_hash
+- remaining_risks
+- retest_required
+
+### `ceshi` 交付
+- pass_or_fail
+- failed_cases
+- severity_summary
+- owner_suggestions
+- blocker
+- redispatch_recommendations
+
+## Dead-letter lane
+以下任务不回主线成功池，进入失败池待回流：
+- `dispatch_timeout`
+- `accepted_but_idle`
+- `stalled`
+- `invalid_completion`
+- `failed_in_verification`
+
+## 团队原则
+- `chanpin` 负责收口，不甩锅
+- `houduan` / `qianduan` 负责收敛，不越界
+- `ceshi` 负责裁判，不代修
+- 所有结论必须可追溯到文件、事件、commit

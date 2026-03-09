@@ -1,37 +1,60 @@
-# Task-001 追加报告 - chanpin / dispatch protocol
+# Task-001 追加报告 - chanpin / team loop hardening
 
 ## 结论
-已把 `chanpin` 的任务派发机制升级为：
-- 二阶段确认（dispatch -> accept）
-- 事件流驱动（task_events.jsonl）
-- watchdog 自动追踪（ACK / idle / stalled）
+已经把原先“能派单、能 ACK、能 watchdog”的协议，继续打磨成更像团队协作闭环的版本。
 
-## 新增文件
-- `06_jueding/dispatch_queue.json`
-- `06_jueding/acceptance_receipts.json`
-- `06_jueding/task_events.jsonl`
+本轮补上的不是执行细节，而是 **失败回流与复验闸门**。
+
+## 本轮新增
+- `06_jueding/team_playbook.md`
+
+## 本轮升级
 - `06_jueding/dispatch_protocol.md`
 
-## 升级文件
-- `06_jueding/task_state.json`
-- `06_jueding/dispatch_runtime.json`
-- `06_jueding/progress_summary.py`
-- `07_shigu/watchdog_report.md`
+## 新增的关键能力
+### 1. 验收失败回流
+新增状态：
+- `failed_in_verification`
+- `needs_redispatch`
+- `ready_for_retest`
 
-## 新状态机
-- planned
-- dispatched
-- accepted
-- running
-- accepted_but_idle
-- dispatch_timeout
-- stalled
-- blocked
-- done
-- verified
+让链路从：
+- 派单 -> 执行 -> done
 
-## 价值
-- 解决“已计划 != 已派发”
-- 解决“已派发 != 已接单”
-- 解决“已接单 != 已开工”
-- 让 `chanpin` 后续可以精确回答：他们到底接了没有、跑了没有、卡了没有
+升级成：
+- 派单 -> 执行 -> done -> ceshi 验收 -> 失败回流 -> repair task -> retest -> verified
+
+### 2. `ceshi` 从测试员升级为缺陷分诊官
+要求 `ceshi` 失败时输出：
+- severity
+- repro
+- impacted scope
+- owner suggestion
+- blocker
+- recommended redispatch
+
+### 3. `chanpin` 从派单员升级为收口人
+要求 `chanpin` 收到失败报告后：
+- 标记原任务 `failed_in_verification`
+- 创建 repair task
+- 指定 owner role
+- 决定是否 blocker
+- 指定复验人
+
+### 4. verified 闸门补硬
+只有：
+- commit 存在
+- 自检通过
+- `ceshi` 通过
+- 无 blocker
+- 契约同步完成
+
+才允许进入 `verified`
+
+## 当前判断
+现在这套角色协作已经不只是“有人派、有人干、有人看”，而是开始具备：
+- 可回流
+- 可复验
+- 可封口
+
+但仍要等 `task-008A / task-008B` 真正跑通一次，才能证明闭环在实战里成立。

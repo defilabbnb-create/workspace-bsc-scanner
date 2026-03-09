@@ -1,7 +1,7 @@
 # Dispatch Protocol - Colima Control Center
 
 ## 目标
-把任务派发升级成 **二阶段确认 + 事件流驱动 + watchdog 自动追踪** 的协议系统。
+把任务派发升级成 **二阶段确认 + 事件流驱动 + watchdog 自动追踪 + 验收失败回流** 的协议系统。
 
 ## 两阶段协议
 ### Phase 1: dispatch
@@ -70,6 +70,9 @@
 - `invalid_completion`
 - `blocked`
 - `done`
+- `failed_in_verification`
+- `needs_redispatch`
+- `ready_for_retest`
 - `verified`
 
 ## watchdog 规则
@@ -77,14 +80,78 @@
 - 60 秒有 ACK 但无 running 迹象 -> `accepted_but_idle`
 - 15 分钟无新事件 -> `stalled`
 - ACK 后立即结束且无主任务产出 -> `invalid_completion`
-- `done` 后等待主线验收 -> `verified`
+- `done` 后等待 `ceshi` 验收 -> `ready_for_retest`
+- `ceshi` 验收失败 -> `failed_in_verification`
+- `chanpin` 创建 repair task -> `needs_redispatch`
+- 修复完成并复验通过 -> `verified`
 
-## 对外汇报口径
-1. 已计划
-2. 已派发，待接单
-3. 已接单，执行中
-4. 已完成，待验收
-5. 接单后异常结束（invalid completion）
+## 验收失败回流协议
+### `ceshi` 失败时必须输出结构化缺陷
+缺陷至少包含：
+```json
+{
+  "defect_id": "defect-008B-001",
+  "source_task": "task-008B",
+  "severity": "P1",
+  "owner_role": "houduan",
+  "summary": "acceptance 接口在 omxl 失败时返回结构不稳定",
+  "repro_steps": ["打开 dashboard", "触发 acceptance"],
+  "expected": "返回稳定 error envelope",
+  "actual": "前端收到不一致字段",
+  "blocking": true,
+  "recommended_redispatch": "task-006C"
+}
+```
+
+### `chanpin` 收到失败报告后的动作
+1. 把原任务标记为 `failed_in_verification`
+2. 生成缺陷条目并写入 defects 文件
+3. 创建 repair task（如 `task-006C` / `task-007C`）
+4. 把 repair task 标记为 `needs_redispatch`
+5. 修复完成后把原测试任务标为 `ready_for_retest`
+6. 再次派给 `ceshi` 复验
+
+## 角色职责
+### `chanpin`
+- 拆任务
+- 控边界
+- 派工
+- 收敛进度
+- 接收缺陷
+- 决定回流对象
+- 关闭任务（verified gate）
+
+### `houduan`
+- 负责 probe / api / cache / degrade / schema consistency
+- 不裁定测试是否通过
+
+### `qianduan`
+- 负责 UI 状态表达 / 交互反馈 / 空态错误态 / 日志抽屉
+- 不擅自发明后端字段
+
+### `ceshi`
+- 负责验收
+- 负责缺陷分诊
+- 负责给出 owner 建议与阻断等级
+- 不直接越权修代码
+
+## 对外交付模板
+执行角色最终报告必须包含：
+1. 改了什么
+2. 改了哪些文件
+3. 验证命令
+4. 验证结果
+5. commit hash
+6. 剩余风险
+7. 是否需要 `ceshi` 复验
+
+## verified 闸门
+只有同时满足以下条件，任务才能进入 `verified`：
+- 有有效 commit hash
+- 有最小验证结果
+- `ceshi` 验收通过
+- 无 blocker
+- 若涉及接口契约，`status_schema.md` 已同步
 
 ## 当前落地文件
 - `06_jueding/dispatch_queue.json`
@@ -93,4 +160,5 @@
 - `06_jueding/task_state.json`
 - `06_jueding/dispatch_runtime.json`
 - `06_jueding/progress_summary.py`
+- `06_jueding/team_playbook.md`
 - `07_shigu/watchdog_report.md`
