@@ -31,6 +31,26 @@
 - 追加 `task_events.jsonl`
 - 更新 `task_state.json`
 
+## 协议文件写入安全规则
+### 禁止直接把对象传给 `write.content`
+协议文件是 JSON / JSONL，但工具层 `write.content` 只能接收字符串。
+
+因此执行单元必须：
+- 先序列化 JSON 为字符串
+- 或统一调用 `06_jueding/protocol_safe_writer.py`
+
+禁止：
+- 直接传 `content: { ... }`
+
+### 新异常分类
+若执行单元在协议文件写入阶段因工具格式错误导致失败，必须判定为：
+- `protocol_write_failure`
+- 或 `tool_validation_failure`
+
+这类异常属于：
+- 执行链路失败
+- 不属于业务功能失败
+
 ## 关键补充：ACK 不是完成
 ### 禁止 ACK-only completion
 如果执行单元在 `mode=run` 下：
@@ -68,6 +88,8 @@
 - `dispatch_timeout`
 - `stalled`
 - `invalid_completion`
+- `protocol_write_failure`
+- `tool_validation_failure`
 - `blocked`
 - `done`
 - `failed_in_verification`
@@ -80,6 +102,8 @@
 - 60 秒有 ACK 但无 running 迹象 -> `accepted_but_idle`
 - 15 分钟无新事件 -> `stalled`
 - ACK 后立即结束且无主任务产出 -> `invalid_completion`
+- 协议文件写入失败 -> `protocol_write_failure`
+- 工具参数校验失败 -> `tool_validation_failure`
 - `done` 后等待 `ceshi` 验收 -> `ready_for_retest`
 - `ceshi` 验收失败 -> `failed_in_verification`
 - `chanpin` 创建 repair task -> `needs_redispatch`
@@ -171,6 +195,7 @@
 - `06_jueding/task_state.json`
 - `06_jueding/dispatch_runtime.json`
 - `06_jueding/progress_summary.py`
+- `06_jueding/protocol_safe_writer.py`
 - `06_jueding/team_playbook.md`
 - `06_jueding/searxng-setup.md`
 - `07_shigu/watchdog_report.md`

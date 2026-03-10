@@ -24,3 +24,6 @@
 {"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008A","event":"failed_in_verification","run_id":"52f6b6a0-6a64-447a-8723-631cf844b89f","reason":"subagent_failed_400_before_formal_delivery"}
 {"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008C","event":"needs_redispatch","depends_on":["task-008A"],"source_defect":"defect-008A-001"}
 {"ts":"2026-03-10T07:52:00+08:00","task_id":"task-008B","event":"blocked","depends_on":["task-006B","task-008C"]}
+{"ts":"2026-03-10T07:57:00+08:00","task_id":"task-008C","event":"dispatched","run_id":"20163309-8b14-4ef0-b765-e56c61b62d17","session_key":"agent:main:subagent:bffd9812-a6c2-4c38-8b54-2ba0ea5e1990","mode":"run_with_file_ack"}
+{"event":"task_ack","ts":"2026-03-10T07:59:13+08:00","task_id":"task-008C","session_key":"agent:main:subagent:bffd9812-a6c2-4c38-8b54-2ba0ea5e1990","status":"accepted","phase":"ceshi_prep","details":"task-008C 开始执行，目标：完成测试准备线"}
+{"event": "task_ack", "ts": "2026-03-10T08:05:00+08:00", "task_id": "task-008C", "session_key": "agent:main:subagent:bffd9812-a6c2-4c38-8b54-2ba0ea5e1990", "status": "accepted", "phase": "ceshi_prep", "details": "safe writer smoke test"}

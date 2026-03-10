@@ -25,6 +25,12 @@
 - 前端修复：`task-007C`, `task-007D`...
 - 测试复验：`task-008C`, `task-008D`...
 
+## 协议文件写入守则
+- 协议文件更新优先走 `06_jueding/protocol_safe_writer.py`
+- 不允许执行单元直接把 JSON 对象传给 `write.content`
+- 写 JSON / JSONL 时必须显式序列化
+- 若协议写入失败，必须定性为执行链路问题，而不是业务问题
+
 ## 何时并行
 允许并行：
 - owner scope 完全分离
@@ -119,6 +125,8 @@
 - `stalled`
 - `invalid_completion`
 - `failed_in_verification`
+- `protocol_write_failure`
+- `tool_validation_failure`
 
 ## 团队原则
 - `chanpin` 负责收口，不甩锅
