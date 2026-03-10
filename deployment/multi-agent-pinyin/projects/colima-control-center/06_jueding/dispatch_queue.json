@@ -1,31 +1,19 @@
 {
   "project_id": "colima-control-center",
-  "updated_at": "2026-03-10T07:52:00+08:00",
+  "updated_at": "2026-03-10T08:26:30+08:00",
   "queue": [
     {
-      "task_id": "task-008C",
-      "status": "needs_redispatch",
-      "role": "ceshi",
-      "model": "omlx-122b",
-      "execution_mode": "run_with_file_ack",
-      "owner_scope": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
-      "priority": "high",
-      "dispatch_after": ["task-008A"],
-      "expected_ack_within_seconds": 30,
-      "expected_start_within_seconds": 60,
-      "last_failure": "task-008A_failed_in_verification"
-    },
-    {
       "task_id": "task-008B",
-      "status": "blocked",
+      "status": "dispatched",
       "role": "ceshi",
       "model": "omlx-122b",
-      "execution_mode": "persistent_session_worker",
+      "execution_mode": "run_with_safe_file_ack",
       "owner_scope": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
-      "priority": "medium",
+      "priority": "high",
       "dispatch_after": ["task-006B", "task-008C"],
       "expected_ack_within_seconds": 30,
       "expected_start_within_seconds": 60,
+      "dispatched_at": "2026-03-10T08:26:30+08:00",
       "last_failure": null
     }
   ]

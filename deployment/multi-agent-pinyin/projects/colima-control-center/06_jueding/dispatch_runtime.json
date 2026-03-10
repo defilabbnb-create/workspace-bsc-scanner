@@ -1,27 +1,11 @@
 {
   "project_id": "colima-control-center",
   "protocol": "two-phase-dispatch",
-  "updated_at": "2026-03-10T08:05:00+08:00",
+  "updated_at": "2026-03-10T08:26:30+08:00",
   "ack_timeout_seconds": 30,
   "idle_timeout_seconds": 60,
   "stalled_timeout_seconds": 900,
-  "active_runs": [
-    {
-      "task_id": "task-008C",
-      "label": "ccc-task-008C-ceshi-122b-rerun",
-      "role": "ceshi",
-      "model": "omlx-122b",
-      "status": "accepted",
-      "run_id": "20163309-8b14-4ef0-b765-e56c61b62d17",
-      "session_key": "agent:main:subagent:bffd9812-a6c2-4c38-8b54-2ba0ea5e1990",
-      "owner_scope": [
-        "04_ceshi/test-plan.md",
-        "07_shigu/task-008A-ceshi-prep-report.md"
-      ],
-      "dispatched_at": "2026-03-10T07:57:00+08:00",
-      "accepted_at": "2026-03-10T08:05:00+08:00"
-    }
-  ],
+  "active_runs": [],
   "completed_runs": [
     {
       "task_id": "task-006A",
@@ -77,9 +61,30 @@
       "running_at": "2026-03-10T07:40:29+08:00",
       "ended_at": "2026-03-10T07:40:35+08:00",
       "commit": "8c572a40"
+    },
+    {
+      "task_id": "task-008C",
+      "label": "ccc-task-008C-ceshi-122b-safe-rerun",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "done",
+      "run_id": "4ea41dac-34de-4ad4-87cf-fedd4c0cc17f",
+      "session_key": "agent:main:subagent:9442c75d-58ff-4852-92a9-e96901dd14d5",
+      "dispatched_at": "2026-03-10T08:10:00+08:00",
+      "accepted_at": "2026-03-10T08:17:00+08:00",
+      "ended_at": "2026-03-10T08:16:19+08:00",
+      "commit": "17b0e2b9818d356bd379f8f42b9f2c7ff22e018a"
     }
   ],
   "recent_failures": [
+    {
+      "task_id": "task-008C",
+      "label": "ccc-task-008C-ceshi-122b-rerun",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "tool_validation_failure",
+      "resolution": "worker_passed_object_to_write_content"
+    },
     {
       "task_id": "task-008A",
       "label": "ccc-task-008A-ceshi-122b-rerun",
@@ -95,22 +100,6 @@
       "model": "omlx-122b",
       "status": "invalid_completion",
       "resolution": "ack_only_completion_on_run_mode"
-    },
-    {
-      "task_id": "task-008A",
-      "label": "ccc-task-008A-ceshi-122b",
-      "role": "ceshi",
-      "model": "omlx-122b",
-      "status": "invalid_completion",
-      "resolution": "ack_only_completion_on_run_mode"
-    },
-    {
-      "task_id": "task-006",
-      "label": "ccc-task-006-houduan",
-      "role": "houduan",
-      "model": "omlx-9b",
-      "status": "timeout",
-      "resolution": "killed_and_respawned_on_122b"
     }
   ]
 }
