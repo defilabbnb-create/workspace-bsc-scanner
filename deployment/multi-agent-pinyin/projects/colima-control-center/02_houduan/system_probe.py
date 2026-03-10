@@ -629,15 +629,15 @@ def get_overview_status() -> dict[str, Any]:
 
 
 def get_containers_status() -> dict[str, Any]:
-    return _cached("containers", _probe_containers)
+    return _safe_cached("containers", _probe_containers)
 
 
 def get_storage_status() -> dict[str, Any]:
-    return _cached("storage", _probe_storage)
+    return _safe_cached("storage", _probe_storage)
 
 
 def get_network_status() -> dict[str, Any]:
-    return _cached("network", _probe_network)
+    return _safe_cached("network", _probe_network)
 
 
 def get_health_status() -> dict[str, Any]:
