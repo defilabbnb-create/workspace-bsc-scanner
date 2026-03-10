@@ -1,6 +1,6 @@
 {
   "project_id": "colima-control-center",
-  "updated_at": "2026-03-10T08:26:30+08:00",
+  "updated_at": "2026-03-10T09:01:00+08:00",
   "queue": [
     {
       "task_id": "task-008B",
@@ -8,13 +8,39 @@
       "role": "ceshi",
       "model": "omlx-122b",
       "execution_mode": "run_with_safe_file_ack",
-      "owner_scope": ["04_ceshi/test-report.md", "07_shigu/task-008-ceshi-report.md"],
+      "owner_scope": [
+        "04_ceshi/test-report.md",
+        "07_shigu/task-008-ceshi-report.md"
+      ],
       "priority": "high",
-      "dispatch_after": ["task-006B", "task-008C"],
+      "dispatch_after": [
+        "task-006B",
+        "task-008C"
+      ],
       "expected_ack_within_seconds": 30,
       "expected_start_within_seconds": 60,
       "dispatched_at": "2026-03-10T08:26:30+08:00",
       "last_failure": null
+    },
+    {
+      "task_id": "task-006C",
+      "status": "dispatched",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "execution_mode": "run_with_safe_file_ack",
+      "owner_scope": [
+        "02_houduan/system_probe.py"
+      ],
+      "priority": "high",
+      "dispatch_after": [
+        "task-008B"
+      ],
+      "expected_ack_within_seconds": 30,
+      "expected_start_within_seconds": 60,
+      "dispatched_at": "2026-03-10T09:01:00+08:00",
+      "last_failure": "defect-008B-001",
+      "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda",
+      "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005"
     }
   ]
 }

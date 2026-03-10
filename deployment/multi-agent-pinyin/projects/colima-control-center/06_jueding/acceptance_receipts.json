@@ -1,6 +1,6 @@
 {
   "project_id": "colima-control-center",
-  "updated_at": "2026-03-10T08:26:30+08:00",
+  "updated_at": "2026-03-10T09:00:00+08:00",
   "receipts": [
     {
       "task_id": "task-006A",
@@ -8,7 +8,10 @@
       "run_id": "b61674ab-c661-436a-a922-95a51e513043",
       "session_key": "agent:main:subagent:aeb08578-f80e-478b-9fe2-d9baae2b40ba",
       "accepted_at": "2026-03-10T06:52:10+08:00",
-      "owner_scope": ["02_houduan/system_probe.py", "02_houduan/alerts_rules.md"],
+      "owner_scope": [
+        "02_houduan/system_probe.py",
+        "02_houduan/alerts_rules.md"
+      ],
       "eta_minutes": 12,
       "risk": "medium"
     },
@@ -18,7 +21,9 @@
       "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
       "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
       "accepted_at": "2026-03-10T06:52:14+08:00",
-      "owner_scope": ["03_qianduan/index.html#dashboard-alerts"],
+      "owner_scope": [
+        "03_qianduan/index.html#dashboard-alerts"
+      ],
       "eta_minutes": 14,
       "risk": "medium"
     },
@@ -28,7 +33,10 @@
       "run_id": "34e1da8a-d9d0-4402-8497-724ea8abe40b",
       "session_key": "agent:main:subagent:d985ade4-a155-4e92-a4cd-5b79d628245c",
       "accepted_at": "2026-03-10T06:52:14+08:00",
-      "owner_scope": ["03_qianduan/index.html#containers-logs", "03_qianduan/components.md"],
+      "owner_scope": [
+        "03_qianduan/index.html#containers-logs",
+        "03_qianduan/components.md"
+      ],
       "eta_minutes": 14,
       "risk": "medium"
     },
@@ -38,7 +46,9 @@
       "run_id": "fbade912-871f-4d8e-abfb-b4cb43b2715a",
       "session_key": "agent:main:subagent:34085112-c4cf-4dc8-9eed-708927d6af9f",
       "accepted_at": "2026-03-10T07:24:00+08:00",
-      "owner_scope": ["02_houduan/control_api.py"],
+      "owner_scope": [
+        "02_houduan/control_api.py"
+      ],
       "eta_minutes": 10,
       "risk": "medium"
     },
@@ -48,7 +58,10 @@
       "run_id": "52f6b6a0-6a64-447a-8723-631cf844b89f",
       "session_key": "agent:main:subagent:e9608f62-64ab-48e5-a48c-910d09556e93",
       "accepted_at": "2026-03-10T07:24:00+08:00",
-      "owner_scope": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
+      "owner_scope": [
+        "04_ceshi/test-plan.md",
+        "07_shigu/task-008A-ceshi-prep-report.md"
+      ],
       "eta_minutes": 8,
       "risk": "low"
     },
@@ -58,10 +71,21 @@
       "run_id": "4ea41dac-34de-4ad4-87cf-fedd4c0cc17f",
       "session_key": "agent:main:subagent:9442c75d-58ff-4852-92a9-e96901dd14d5",
       "accepted_at": "2026-03-10T08:17:00+08:00",
-      "owner_scope": ["04_ceshi/test-plan.md", "07_shigu/task-008A-ceshi-prep-report.md"],
+      "owner_scope": [
+        "04_ceshi/test-plan.md",
+        "07_shigu/task-008A-ceshi-prep-report.md"
+      ],
       "eta_minutes": 8,
       "risk": "low",
       "commit": "17b0e2b9818d356bd379f8f42b9f2c7ff22e018a"
+    },
+    {
+      "task_id": "task-008B",
+      "status": "failed_in_verification",
+      "session_key": "agent:main:subagent:245b7c35-1c06-4cca-ba56-81343afdfe40",
+      "accepted_at": "2026-03-10T08:32:00+08:00",
+      "phase": "worker",
+      "details": "business defect found in system_probe.py plus protocol_tooling_failure while writing defects.json"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project_id": "colima-control-center",
-  "generated_at": "2026-03-10T07:52:00+08:00",
+  "generated_at": "2026-03-10T09:00:00+08:00",
   "defects": [
     {
       "defect_id": "defect-008A-001",
@@ -26,6 +26,57 @@
       "blocking": true,
       "recommended_redispatch": "task-008C",
       "notes": "此缺陷属于执行链路失败，不是后端/前端业务功能失败。需要按新回流协议重派测试准备任务。"
+    },
+    {
+      "defect_id": "defect-008B-001",
+      "source_task": "task-008B",
+      "source_run_id": "8b882303-c348-4837-8fa7-bae80452ccf9",
+      "failure_type": "business_logic_failure",
+      "severity": "P1",
+      "owner_role": "houduan",
+      "summary": "system_probe.py 错误调用不存在的 _cached，导致 containers/storage/network 状态接口返回 name '_cached' is not defined",
+      "repro_steps": [
+        "启动 Colima Control Center API",
+        "访问 GET /api/status/containers",
+        "观察返回 error envelope，data.error=name '_cached' is not defined"
+      ],
+      "expected": "containers/storage/network 状态接口返回结构化状态数据",
+      "actual": "接口返回 name '_cached' is not defined，导致浏览器级联调验收失败",
+      "impacted_scope": [
+        "02_houduan/system_probe.py",
+        "GET /api/status/containers",
+        "GET /api/status/storage",
+        "GET /api/status/network"
+      ],
+      "blocking": true,
+      "owner_suggestion": "houduan 创建 task-006C，将 _cached 更正为 _safe_cached 并补最小验证",
+      "recommended_redispatch": "task-006C",
+      "notes": "此缺陷是业务代码缺陷，不是 task-008B 子代理写 defect 文件时触发的 protocol_tooling_failure。"
+    },
+    {
+      "defect_id": "defect-008B-002",
+      "source_task": "task-008B",
+      "source_run_id": "8b882303-c348-4837-8fa7-bae80452ccf9",
+      "failure_type": "protocol_tooling_failure",
+      "severity": "P1",
+      "owner_role": "ceshi",
+      "summary": "task-008B 子代理在写 defects.json 时把 JSON 对象直接传给 edit/write，触发 oldText/newText/content must be string 并以 400 结束",
+      "repro_steps": [
+        "task-008B 子代理发现 defect 后尝试更新 07_shigu/defects.json",
+        "向 edit.oldText/newText 与 write.content 直接传 JSON 对象",
+        "运行时返回 tool validation failure 并最终 400 status code (no body)"
+      ],
+      "expected": "缺陷文件通过字符串序列化或 safe writer 安全更新，任务继续输出正式报告",
+      "actual": "子代理在缺陷回执阶段自毁，主 run 被判失败",
+      "impacted_scope": [
+        "07_shigu/defects.json",
+        "06_jueding/task_events.jsonl",
+        "06_jueding/dispatch_runtime.json"
+      ],
+      "blocking": true,
+      "owner_suggestion": "ceshi 只能输出结构化 defect，不得再直接把对象传给 edit/write；协议写入必须走字符串序列化或 safe writer",
+      "recommended_redispatch": "task-008B-rerun-after-task-006C",
+      "notes": "此缺陷属于执行链/工具调用格式失败，不属于后端业务功能失败。"
     }
   ]
 }

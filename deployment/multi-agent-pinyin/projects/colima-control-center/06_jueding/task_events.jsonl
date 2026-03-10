@@ -31,3 +31,8 @@
 {"ts":"2026-03-10T08:26:30+08:00","task_id":"task-008C","event":"done","commit":"17b0e2b9818d356bd379f8f42b9f2c7ff22e018a"}
 {"ts":"2026-03-10T08:26:30+08:00","task_id":"task-008B","event":"ready_for_retest","depends_on":["task-006A","task-006B","task-007A","task-007B","task-008C"]}
 {"ts":"2026-03-10T08:26:30+08:00","task_id":"task-008B","event":"dispatched","mode":"run_with_safe_file_ack","model":"omlx-122b"}
+{"event": "task_ack", "ts": "2026-03-10T08:32:00+08:00", "task_id": "task-008B", "session_key": "agent:main:subagent:245b7c35-1c06-4cca-ba56-81343afdfe40", "status": "accepted", "phase": "worker", "details": ""}
+{"ts": "2026-03-10T09:00:00+08:00", "task_id": "task-008B", "event": "failed_in_verification", "run_id": "8b882303-c348-4837-8fa7-bae80452ccf9", "reason": "defect-008B-001 business_logic_failure plus defect-008B-002 protocol_tooling_failure"}
+{"ts": "2026-03-10T09:00:00+08:00", "task_id": "task-006C", "event": "needs_redispatch", "depends_on": ["task-008B"], "source_defect": "defect-008B-001"}
+{"ts": "2026-03-10T09:00:00+08:00", "task_id": "task-006C", "event": "dispatched", "run_id": "redispatch-task-006C-20260310-0900", "session_key": "pending_spawn", "mode": "run_with_safe_file_ack", "model": "omlx-122b"}
+{"ts": "2026-03-10T09:01:00+08:00", "task_id": "task-006C", "event": "redispatched", "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda", "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005", "mode": "run_with_safe_file_ack", "model": "omlx-122b"}

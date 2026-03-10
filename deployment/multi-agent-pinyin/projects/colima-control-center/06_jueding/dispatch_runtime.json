@@ -1,11 +1,22 @@
 {
   "project_id": "colima-control-center",
   "protocol": "two-phase-dispatch",
-  "updated_at": "2026-03-10T08:26:30+08:00",
+  "updated_at": "2026-03-10T09:01:00+08:00",
   "ack_timeout_seconds": 30,
   "idle_timeout_seconds": 60,
   "stalled_timeout_seconds": 900,
-  "active_runs": [],
+  "active_runs": [
+    {
+      "task_id": "task-006C",
+      "label": "ccc-task-006C-houduan-122b-repair",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "status": "dispatched",
+      "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda",
+      "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005",
+      "dispatched_at": "2026-03-10T09:01:00+08:00"
+    }
+  ],
   "completed_runs": [
     {
       "task_id": "task-006A",
@@ -77,6 +88,14 @@
     }
   ],
   "recent_failures": [
+    {
+      "task_id": "task-008B",
+      "label": "ccc-task-008B-ceshi-122b-browser-acceptance",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "failed_in_verification",
+      "resolution": "business_logic_failure_detected_plus_protocol_tooling_failure_on_defect_write"
+    },
     {
       "task_id": "task-008C",
       "label": "ccc-task-008C-ceshi-122b-rerun",

@@ -42,6 +42,7 @@ P0 主线：multi-agent-pinyin 并行 manifest 调度闭环已稳定；当前环
 
 ## 本轮只应关注文件
 - `STATE.md`
+- `deployment/multi-agent-pinyin/projects/colima-control-center/07_shigu/defects.json`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/task_state.json`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/dispatch_queue.json`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/dispatch_runtime.json`
