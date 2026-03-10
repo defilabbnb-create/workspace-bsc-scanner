@@ -53,6 +53,32 @@
 3. 是否需要新 repair task？
 4. 修完后由谁复验？
 
+## SearXNG research layer
+### 总原则
+- 先本地，后外网
+- 搜索增强决策，不替代本地事实
+- 关键结论必须回写本地文档
+
+### 四角色固定搜索模版
+#### `chanpin`
+- `multi-agent orchestration watchdog retry dead letter queue release gate defect triage best practices`
+
+#### `houduan`
+- `FastAPI control API error envelope retry degrade background task subprocess best practices`
+
+#### `qianduan`
+- `operations dashboard alerts empty error loading drawer action feedback UX best practices`
+
+#### `ceshi`
+- `test plan checklist defect triage release gate blocker severity template operations dashboard`
+
+### 搜索结果优先级
+1. 官方文档
+2. GitHub / issue / discussion
+3. RFC / 规范
+4. 高质量技术博客
+5. 其他社区内容
+
 ## 升级规则
 ### 直接 blocker
 以下情况直接 blocker：

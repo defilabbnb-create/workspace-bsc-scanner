@@ -111,6 +111,17 @@
 5. 修复完成后把原测试任务标为 `ready_for_retest`
 6. 再次派给 `ceshi` 复验
 
+## SearXNG 集成原则
+- 本地事实源优先于外部搜索
+- 搜索只用于增强方案，不直接覆盖项目约束
+- 关键结论必须回写协议、playbook、测试文档
+
+### 搜索模版
+- `chanpin`: `multi-agent orchestration watchdog retry dead letter queue release gate defect triage best practices`
+- `houduan`: `FastAPI control API error envelope retry degrade background task subprocess best practices`
+- `qianduan`: `operations dashboard alerts empty error loading drawer action feedback UX best practices`
+- `ceshi`: `test plan checklist defect triage release gate blocker severity template operations dashboard`
+
 ## 角色职责
 ### `chanpin`
 - 拆任务
@@ -161,4 +172,5 @@
 - `06_jueding/dispatch_runtime.json`
 - `06_jueding/progress_summary.py`
 - `06_jueding/team_playbook.md`
+- `06_jueding/searxng-setup.md`
 - `07_shigu/watchdog_report.md`
