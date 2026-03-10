@@ -1,22 +1,11 @@
 {
   "project_id": "colima-control-center",
   "protocol": "two-phase-dispatch",
-  "updated_at": "2026-03-10T09:01:00+08:00",
+  "updated_at": "2026-03-10T16:26:08+08:00",
   "ack_timeout_seconds": 30,
   "idle_timeout_seconds": 60,
   "stalled_timeout_seconds": 900,
-  "active_runs": [
-    {
-      "task_id": "task-006C",
-      "label": "ccc-task-006C-houduan-122b-repair",
-      "role": "houduan",
-      "model": "omlx-122b",
-      "status": "dispatched",
-      "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda",
-      "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005",
-      "dispatched_at": "2026-03-10T09:01:00+08:00"
-    }
-  ],
+  "active_runs": [],
   "completed_runs": [
     {
       "task_id": "task-006A",
@@ -85,6 +74,32 @@
       "accepted_at": "2026-03-10T08:17:00+08:00",
       "ended_at": "2026-03-10T08:16:19+08:00",
       "commit": "17b0e2b9818d356bd379f8f42b9f2c7ff22e018a"
+    },
+    {
+      "task_id": "task-006C",
+      "label": "ccc-task-006C-houduan-122b-repair",
+      "role": "houduan",
+      "model": "omlx-122b",
+      "status": "done",
+      "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda",
+      "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005",
+      "dispatched_at": "2026-03-10T09:01:00+08:00",
+      "accepted_at": "2026-03-10T09:03:54+0800",
+      "ended_at": "2026-03-10T09:06:30+08:00",
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12"
+    },
+    {
+      "task_id": "task-008B",
+      "label": "ccc-task-008B-ceshi-122b-browser-acceptance-v2",
+      "role": "ceshi",
+      "model": "omlx-122b",
+      "status": "verified",
+      "run_id": "8b8140cb-ae62-4b29-a856-4231e61ccf15",
+      "session_key": "agent:main:subagent:0bf81ccf-c578-46a5-9226-19697a2ec75c",
+      "dispatched_at": "2026-03-10T09:07:00+08:00",
+      "accepted_at": "2026-03-10T01:08:40+08:00",
+      "ended_at": "2026-03-10T09:13:41+08:00",
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12"
     }
   ],
   "recent_failures": [

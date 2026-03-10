@@ -1,6 +1,6 @@
 {
   "project_id": "colima-control-center",
-  "updated_at": "2026-03-10T09:00:00+08:00",
+  "updated_at": "2026-03-10T16:26:08+08:00",
   "receipts": [
     {
       "task_id": "task-006A",
@@ -80,12 +80,23 @@
       "commit": "17b0e2b9818d356bd379f8f42b9f2c7ff22e018a"
     },
     {
+      "task_id": "task-006C",
+      "status": "done",
+      "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005",
+      "accepted_at": "2026-03-10T09:03:54+0800",
+      "phase": "worker",
+      "details": "修复 _cached -> _safe_cached",
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12"
+    },
+    {
       "task_id": "task-008B",
-      "status": "failed_in_verification",
-      "session_key": "agent:main:subagent:245b7c35-1c06-4cca-ba56-81343afdfe40",
+      "status": "verified",
+      "session_key": "agent:main:subagent:0bf81ccf-c578-46a5-9226-19697a2ec75c",
       "accepted_at": "2026-03-10T08:32:00+08:00",
       "phase": "worker",
-      "details": "business defect found in system_probe.py plus protocol_tooling_failure while writing defects.json"
+      "details": "开始浏览器级联调复验",
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12",
+      "verified_at": "2026-03-10T09:13:41+08:00"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "project_id": "colima-control-center",
   "version": 3,
-  "updated_at": "2026-03-10T09:01:00+08:00",
+  "updated_at": "2026-03-10T16:26:08+08:00",
   "workflow": {
     "phase": "sprint-1-dispatch-protocol",
     "state": "running",
@@ -74,7 +74,7 @@
     },
     "task-008B": {
       "role": "ceshi",
-      "status": "failed_in_verification",
+      "status": "verified",
       "owner_files": [
         "04_ceshi/test-report.md",
         "07_shigu/task-008-ceshi-report.md"
@@ -86,10 +86,10 @@
         "task-007B",
         "task-008C"
       ],
-      "run_id": "8b882303-c348-4837-8fa7-bae80452ccf9",
-      "session_key": "agent:main:subagent:245b7c35-1c06-4cca-ba56-81343afdfe40",
-      "commit": null,
-      "next_step": "handoff_to_task_006C_then_retest"
+      "run_id": "8b8140cb-ae62-4b29-a856-4231e61ccf15",
+      "session_key": "agent:main:subagent:0bf81ccf-c578-46a5-9226-19697a2ec75c",
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12",
+      "next_step": "project_review"
     },
     "task-008C": {
       "role": "ceshi",
@@ -108,7 +108,7 @@
     },
     "task-006C": {
       "role": "houduan",
-      "status": "dispatched",
+      "status": "done",
       "owner_files": [
         "02_houduan/system_probe.py"
       ],
@@ -117,8 +117,8 @@
       ],
       "run_id": "387fc70e-5af2-4422-8ef5-7404dcc50cda",
       "session_key": "agent:main:subagent:32a6ecbe-bafc-4095-9351-e0b580bc1005",
-      "commit": null,
-      "next_step": "wait_for_ack_then_fix_system_probe"
+      "commit": "30514b643baba0ee6aadbeec469ca47f0f98ec12",
+      "next_step": "return_task_008B_to_ready_for_retest"
     }
   }
 }

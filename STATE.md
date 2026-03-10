@@ -1,7 +1,7 @@
 # STATE.md
 
 ## 当前主线
-P0 主线：multi-agent-pinyin 并行 manifest 调度闭环已稳定；当前环境基线已收敛为 **Colima 12C/24G/100G + 宿主机 omxl-only**，后续以此为默认运行底座。
+P0 主线：修复 Colima Control Center 控制面失职问题，把 `task_events.jsonl -> control-plane reconcile -> verified / queue cleanup / report regeneration` 做成正式闭环，避免 `ceshi` 已汇报 pass 但 `chanpin/autopilot` 仍残留旧状态。
 
 ## 当前状态
 - Colima 已完成资源升配并重启生效：
@@ -22,27 +22,37 @@ P0 主线：multi-agent-pinyin 并行 manifest 调度闭环已稳定；当前环
 - `deployment/multi-agent-pinyin` 当前配置已完成 provider 收口：
   - provider：`omxl`
   - primary model：`omxl/Qwen3.5-122B-A10B-MLX-9bit-finetuned`
-- `bash deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh accept` 已再次通过，结果：`[acceptance] demo-project minimum loop PASS`
-- Colima Control Center 当前阶段：
-  - `task-006A` done (`73c20ccb`)
-  - `task-006B` done (`8c572a40`)
-  - `task-007A` done (`b6da89ec`)
-  - `task-007B` done (`b6da89ec`)
-  - `task-008C` 已由 safe rerun 完成，待总控同步后解锁 `task-008B`
+- `task-008B` 真实事件流已通过：`task_complete(pass)` at `2026-03-10T09:13:41+08:00`
+- 当前故障不在业务面，而在控制面：
+  - `task_state.json` 仍显示 `task-008B = dispatched`
+  - `dispatch_runtime.json` 仍保留 `active_runs`
+  - `dispatch_queue.json` 仍残留 `task-008B`
+  - `acceptance_receipts.json` 仍是 `accepted`
+  - `watchdog_report.md` 仍是旧快照并误报 `accepted_but_idle`
 
 ## 当前 blocker
-- 主链无功能 blocker
-- 剩余 blocker 主要是全仓仍有大量无关脏文件与旧文档/旧脚本命名残留，不应混入当前主线
-- 当前需要先把 `task-008C` 的完成结果写回协议文件，再派发 `task-008B`
+- 主链 blocker 已收敛为 **chanpin/autopilot control-plane failure**
+- 需要建立：
+  1. `task_events.jsonl` 作为唯一事实源
+  2. `chanpin/autopilot` 独占状态收口
+  3. `progress_summary.py --reconcile` 自动抹平状态
+  4. `chanpin_autopilot.py` 自动执行 verified gate / atomic reconcile / report regeneration / next dispatch
+- 仓库仍很脏，本轮必须精准改动与精准提交
 
 ## 下一步
-1. 同步 `task-008C` 完成态到协议文件
-2. 解锁并派发 `task-008B` 浏览器级联调验收
-3. 保持验收门：`bash deployment/multi-agent-pinyin/scripts/zongkong_dispatch.sh accept`
+1. 更新 `dispatch_protocol.md` 明确 Control Plane / Data Plane 绝对读写隔离
+2. 更新 `team_playbook.md` 明确 `ceshi` 只汇报，`chanpin` 独占收口
+3. 重写 `progress_summary.py`，支持 `--summary / --reconcile`
+4. 新增 `chanpin_autopilot.py`
+5. 用 `task-008B` 真实 pass 事件验证自动 reconcile
+6. 精准提交本轮目标文件
 
 ## 本轮只应关注文件
 - `STATE.md`
-- `deployment/multi-agent-pinyin/projects/colima-control-center/07_shigu/defects.json`
+- `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/dispatch_protocol.md`
+- `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/team_playbook.md`
+- `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/progress_summary.py`
+- `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/chanpin_autopilot.py`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/task_state.json`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/dispatch_queue.json`
 - `deployment/multi-agent-pinyin/projects/colima-control-center/06_jueding/dispatch_runtime.json`
